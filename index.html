@@ -1932,8 +1932,8 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.89';
-        const HTML_DATE = '27/11/2026';
+        const HTML_VERSION = '3.10.90';
+        const HTML_DATE = '30/11/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -7077,6 +7077,27 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
 
         // Inventario unificado: cada archivo con sus páginas físicas, su filtro
         // y cuántas páginas se traducen realmente.
+        // v3.10.90: páginas a traducir de un archivo con filtro ⚙, en corto, para el mensaje
+        // al cliente: "p. 3" / "pp. 2, 5-6". Vacío si no hay filtro o si el filtro cubre todas.
+        function textoPaginasFiltro(filtro, paginasFisicas, lang) {
+            const set = parsePageRangeFront(filtro);
+            if (!set) return '';
+            let nums = Object.keys(set).map(Number).sort((a, b) => a - b);
+            if (paginasFisicas > 0) nums = nums.filter(n => n <= paginasFisicas);
+            if (!nums.length) return '';
+            if (paginasFisicas > 0 && nums.length >= paginasFisicas) return '';   // todas: no hace falta decirlo
+            // tramos: 2,3,4,7 → "2-4, 7"
+            const tramos = [];
+            let ini = nums[0], fin = nums[0];
+            for (let i = 1; i <= nums.length; i++) {
+                if (i < nums.length && nums[i] === fin + 1) { fin = nums[i]; continue; }
+                tramos.push(ini === fin ? String(ini) : (fin === ini + 1 ? ini + ', ' + fin : ini + '-' + fin));
+                if (i < nums.length) { ini = nums[i]; fin = nums[i]; }
+            }
+            const abrev = nums.length === 1 ? 'p.' : 'pp.';
+            return ' (' + abrev + ' ' + tramos.join(', ') + ')';
+        }
+
         function inventarioArchivos() {
             const vistos = new Set();
             const out = [];
@@ -13636,7 +13657,15 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     }
                     lines.push(header);
                     if (incFileNames) {
-                        fileNames.forEach(n => lines.push('  • ' + n));
+                        // v3.10.90: si un archivo tiene filtro de páginas (⚙), se dicen cuáles,
+                        // para que el cliente sepa exactamente qué se traduce
+                        const _inv = {};
+                        try { (inventarioArchivos() || []).forEach(f => { _inv[String(f.nombre || '').toLowerCase()] = f; }); } catch (e) {}
+                        fileNames.forEach(n => {
+                            const f = _inv[String(n || '').toLowerCase()];
+                            const pags = f && f.filtro ? textoPaginasFiltro(f.filtro, f.paginas, lang) : '';
+                            lines.push('  • ' + n + pags);
+                        });
                     }
                 } else if (hasFiles && !incFileNames && !incFileCount) {
                     // ninguno de los dos: no añadir encabezado de docs
