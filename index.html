@@ -1946,13 +1946,13 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.92';
+        const HTML_VERSION = '3.10.93';
         const HTML_DATE = '01/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
         // v3.10.57: 3.7.90 = el servidor guarda el recuento antes de responder.
-        const API_MIN_VERSION = '3.7.107';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
+        const API_MIN_VERSION = '3.7.108';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
         const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
         // State
@@ -10328,7 +10328,17 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             const idx0 = Math.max(0, MODELOS_CLAUDE.indexOf(body.model || NAV_COUNT.model));
             for (let i = idx0; i < MODELOS_CLAUDE.length; i++) {
                 body.model = MODELOS_CLAUDE[i];
-                const resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
+                let resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
+                // v3.10.93: si el modelo rechaza un parámetro de muestreo (HTTP 400 "`temperature` is deprecated
+                // for this model"), se quita y se repite la misma petición
+                if (resp.status === 400 && (body.temperature !== undefined || body.top_p !== undefined || body.top_k !== undefined)) {
+                    let t = ''; try { t = await resp.clone().text(); } catch (e) {}
+                    if (/temperature|top_p|top_k/i.test(t)) {
+                        delete body.temperature; delete body.top_p; delete body.top_k;
+                        console.warn('Claude: ' + body.model + ' no admite temperature/top_p/top_k; se repite sin ellos');
+                        resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
+                    }
+                }
                 if (resp.status !== 404 || i === MODELOS_CLAUDE.length - 1) {
                     if (resp.ok && NAV_COUNT.model !== body.model) { NAV_COUNT.model = body.model; console.warn('Claude: modelo cambiado a ' + body.model); }
                     return resp;
@@ -10556,7 +10566,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 { type: 'image', source: { type: 'base64', media_type: page.mediaType, data: page.data } },
                 { type: 'text', text: prompt }
             ];
-            const body = { model: NAV_COUNT.model, max_tokens: NAV_COUNT.maxTokens, temperature: 0, messages: [{ role: 'user', content: content }] };
+            const body = { model: NAV_COUNT.model, max_tokens: NAV_COUNT.maxTokens, messages: [{ role: 'user', content: content }] };   // v3.10.93: sin temperature (Sonnet 5.5 la rechaza con HTTP 400)
             const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;   // v3.10.64: "Detener todo"
             const desenlazar = _enlazarParada(ctrl);
             if (ctrl) { _fetchsActivos.add(ctrl); pintarBotonDetener(); }
@@ -14599,7 +14609,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const content = [];
             if (imagenes) imagenes.forEach(im => content.push({ type: 'image', source: { type: 'base64', media_type: im.mediaType, data: im.data } }));
             content.push({ type: 'text', text: FACT_PROMPT + (texto ? '\n\nTEXTO DE LA FACTURA:\n' + texto.slice(0, 20000) : '') });
-            const body = { model: NAV_COUNT.model, max_tokens: 8000, temperature: 0, messages: [{ role: 'user', content: content }] };   // v3.10.92: 8000 (una factura de Nacex trae decenas de envíos)
+            const body = { model: NAV_COUNT.model, max_tokens: 8000, messages: [{ role: 'user', content: content }] };   // v3.10.92: 8000 (una factura de Nacex trae decenas de envíos) · v3.10.93: sin temperature
             let ultimo = null;
             for (let intento = 1; intento <= 3; intento++) {
                 if (intento > 1) await new Promise(r => setTimeout(r, 1500 * intento));
