@@ -168,6 +168,19 @@
         .fact-tabla tr.err td { background: #fef2f2; }
         .fact-tabla tfoot td { border-top: 2px solid #cbd5e1; font-weight: 700; background: #f8fafc; }
         .fact-acciones { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+        /* v3.10.92: varias facturas a la vez (cola) y envíos normales plegados */
+        .fact-cola { margin-top: 12px; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+        .fact-cola .fila { display: grid; grid-template-columns: 26px minmax(0, 1fr) 100px minmax(0, 1.1fr) 84px; gap: 10px; align-items: center; padding: 7px 12px; border-top: 1px solid #eef2f7; font-size: .86rem; cursor: pointer; }
+        .fact-cola .fila.cab { cursor: default; background: #f1f5f9; color: #475569; font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; border-top: none; }
+        .fact-cola .fila.sel { background: #eff6ff; }
+        .fact-cola .r { text-align: right; }
+        .fact-cola .v-ok { color: #15803d; font-weight: 600; }
+        .fact-cola .v-warn { color: #b45309; font-weight: 600; }
+        .fact-cola .v-err { color: #b91c1c; font-weight: 600; }
+        .fact-cola .v-dim { color: #64748b; }
+        .fact-tabla tr.plegada td { color: #475569; background: #f8fafc; cursor: pointer; white-space: normal; }
+        .fact-tabla tr.ok.normal td { color: #475569; }
+        @media (max-width: 600px) { .fact-cola .fila { grid-template-columns: 22px minmax(0, 1fr) 80px; } .fact-cola .fila > :nth-child(4) { grid-column: 2 / 4; } .fact-cola .fila > :nth-child(5) { display: none; } #facturasScreen .card-title > span { flex-basis: 100%; margin-left: 0 !important; } }
         .fact-acciones .btn { width: auto; }
         .fact-registrada { margin-top: 16px; padding: 12px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; color: #065f46; font-size: 0.92rem; line-height: 1.6; }
         .fact-pdf { display: inline-block; padding: 8px 14px; background: white; border: 1.5px solid #15803d; border-radius: 8px; color: #15803d; font-weight: 700; text-decoration: none; cursor: grab; margin: 0 6px; }
@@ -997,13 +1010,14 @@
         <!-- v3.10.68: facturas de proveedor -->
         <div class="card hidden" id="facturasScreen">
             <button class="back-btn" onclick="factSalir()">← Volver</button>
-            <div class="card-title">🧾 Facturas de proveedor <span style="margin-left:auto;font-weight:normal;text-transform:none;letter-spacing:0;color:#64748b;">avisar si el margen baja de <input type="number" id="factUmbral" min="0" max="95" value="35" onchange="factSetUmbral(this.value)" style="width:56px;padding:3px 6px;border:1.5px solid #cbd5e1;border-radius:6px;"> %</span></div>
+            <div class="card-title">🧾 Facturas de proveedor <span style="margin-left:auto;font-weight:normal;text-transform:none;letter-spacing:0;color:#64748b;font-size:.85rem;">avisar si el margen baja de <input type="number" id="factUmbral" min="0" max="95" value="35" onchange="factSetUmbral(this.value)" style="width:56px;padding:3px 6px;border:1.5px solid #cbd5e1;border-radius:6px;"> % · envío de más de <input type="number" id="factEnvioMax" min="1" step="1" value="15" onchange="factSetEnvioMax(this.value)" style="width:56px;padding:3px 6px;border:1.5px solid #cbd5e1;border-radius:6px;"> € <span class="ib" data-tip="Margen: facturas de traductores (lo que cobra el traductor frente a lo que pagó el cliente). Envío: facturas de mensajería (Nacex…): se marca cualquier envío que cueste más que esto; los demás se pliegan." onclick="ibToggle(event)">i</span></span></div>
             <div class="fact-drop" id="factDrop" onclick="document.getElementById('factFile').click()" ondragover="factDragOver(event)" ondragleave="factDragLeave(event)" ondrop="factDrop(event)">
                 <span class="icono">📄</span>
-                <div><div id="factDropNombre"></div><div style="font-size:0.85rem;">Arrastra aquí la factura del traductor (PDF o DOCX) o haz clic para elegirla. Un DOCX se convierte a PDF para Dougs.</div></div>
-                <input type="file" id="factFile" accept=".pdf,.docx,.doc,application/pdf" style="display:none;" onchange="factArchivoElegido(this.files); this.value = '';">
+                <div><div id="factDropNombre"></div><div style="font-size:0.85rem;"><b style="color:#0f172a;">Arrastra una o varias facturas (PDF o DOCX)</b> o haz clic para elegirlas. <span class="ib" data-tip="Traductores (pestaña Traductores): cada línea se comprueba contra su pedido de WooCommerce y el margen. Otros proveedores (Nacex, hosting, SEO, software…): se comprueba la suma, el IVA y que sea lo mismo que en sus facturas anteriores registradas; en mensajería, los envíos que se salen de lo normal. Un DOCX se convierte a PDF para Dougs." onclick="ibToggle(event)">i</span></div></div>
+                <input type="file" id="factFile" multiple accept=".pdf,.docx,.doc,application/pdf" style="display:none;" onchange="factArchivoElegido(this.files); this.value = '';">
             </div>
             <div id="factEstadoLectura" class="fact-estado" style="display:none;"></div>
+            <div id="factCola" class="hidden"></div>
             <div id="factPanel" class="hidden"></div>
             <div style="margin-top:22px;border-top:1px solid var(--border-color);padding-top:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
@@ -1932,13 +1946,13 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.90';
-        const HTML_DATE = '30/11/2026';
+        const HTML_VERSION = '3.10.92';
+        const HTML_DATE = '01/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
         // v3.10.57: 3.7.90 = el servidor guarda el recuento antes de responder.
-        const API_MIN_VERSION = '3.7.105';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
+        const API_MIN_VERSION = '3.7.107';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
         const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
         // State
@@ -10286,8 +10300,13 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
         // La clave de Claude se guarda solo en este navegador (Ajustes). Si no
         // hay clave, o algo no se puede hacer aquí (tipo de archivo, clave
         // rechazada), el recuento sigue por el servidor como siempre.
+        // v3.10.91: claude-sonnet-4-5-20250929 se retiró el 30/11/2026 (la API devolvía
+        // HTTP 404 en todo: recuento en el navegador, facturas). Ahora Sonnet 5.5, y si
+        // la API dice que el modelo no existe, se prueba el siguiente de la lista y se
+        // recuerda el que funciona durante la sesión.
+        const MODELOS_CLAUDE = ['claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'];
         const NAV_COUNT = {
-            model: 'claude-sonnet-4-5-20250929',   // el mismo que CLAUDE_MODEL en Apps Script
+            model: MODELOS_CLAUDE[0],   // el mismo que CLAUDE_MODEL en Apps Script
             maxTokens: 8000,
             maxRetries: 3,          // 1 intento + 3 reintentos (como callClaudeBatch)
             longSidePx: 1568,       // Claude reduce a 1568 px el lado largo: mandar más no mejora nada
@@ -10302,6 +10321,30 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             try { const n = parseInt(localStorage.getItem('tradutema_nav_parallel'), 10); return (n >= 1 && n <= 16) ? n : 8; } catch (e) { return 8; }
         }
         function navCountDisponible() { return navCountEnabled() && !!navCountKey() && typeof fetch === 'function'; }
+        // v3.10.91: una sola puerta a la API de Claude. Si el modelo pedido ya no existe
+        // (HTTP 404 not_found_error), prueba el siguiente de MODELOS_CLAUDE con el mismo
+        // cuerpo y deja ese como modelo de la sesión. El resto de códigos se devuelven tal cual.
+        async function fetchClaude(key, body, signal) {
+            const idx0 = Math.max(0, MODELOS_CLAUDE.indexOf(body.model || NAV_COUNT.model));
+            for (let i = idx0; i < MODELOS_CLAUDE.length; i++) {
+                body.model = MODELOS_CLAUDE[i];
+                const resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
+                if (resp.status !== 404 || i === MODELOS_CLAUDE.length - 1) {
+                    if (resp.ok && NAV_COUNT.model !== body.model) { NAV_COUNT.model = body.model; console.warn('Claude: modelo cambiado a ' + body.model); }
+                    return resp;
+                }
+                let t = ''; try { t = await resp.clone().text(); } catch (e) {}
+                if (!/not_found|model/i.test(t)) return resp;   // un 404 que no es "modelo no encontrado"
+                console.warn('Claude: el modelo ' + body.model + ' ya no existe (' + t.slice(0, 120) + '); probando ' + MODELOS_CLAUDE[i + 1]);
+            }
+        }
+        // Mensaje legible de una respuesta de error de la API (para no enseñar solo "HTTP 404")
+        function mensajeErrorClaude(status, txt) {
+            let m = '';
+            try { const j = JSON.parse(txt); m = (j.error && j.error.message) || ''; } catch (e) {}
+            return 'HTTP ' + status + (m ? ': ' + m.slice(0, 160) : '');
+        }
+
         function cabecerasClaude(key) {
             return {
                 'content-type': 'application/json',
@@ -10320,10 +10363,7 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             if (!key) { st.innerHTML = '<span style="color:#b45309;">Introduce la clave primero</span>'; return; }
             st.textContent = '⏳ probando…';
             try {
-                const resp = await fetch('https://api.anthropic.com/v1/messages', {
-                    method: 'POST', headers: cabecerasClaude(key),
-                    body: JSON.stringify({ model: NAV_COUNT.model, max_tokens: 1, messages: [{ role: 'user', content: 'hola' }] })
-                });
+                const resp = await fetchClaude(key, { model: NAV_COUNT.model, max_tokens: 1, messages: [{ role: 'user', content: 'hola' }] });
                 if (resp.ok) {
                     st.innerHTML = '<b style="color:#16a34a;">✓ clave válida · ' + NAV_COUNT.model + '</b>';
                     try { localStorage.setItem('tradutema_claude_key', key); } catch (e) {}
@@ -10521,7 +10561,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const desenlazar = _enlazarParada(ctrl);
             if (ctrl) { _fetchsActivos.add(ctrl); pintarBotonDetener(); }
             try {
-                const resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined });
+                const resp = await fetchClaude(key, body, ctrl ? ctrl.signal : undefined);
                 const texto = await resp.text();
                 let retryAfter = ''; try { retryAfter = resp.headers.get('retry-after') || ''; } catch (e) {}
                 return { status: resp.status, texto: texto, retryAfter: retryAfter };
@@ -14332,9 +14372,19 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         // registra nada). El PDF no se guarda en Drive.
         // ============================================================================
         const FACT_UMBRAL_MARGEN_DEFECTO = 35;   // % por debajo del cual se avisa
-        let fact = null;              // la factura cargada (estado de la pantalla)
+        let fact = null;              // la factura abierta (estado de la pantalla)
         let _factHistorial = null;    // { facturas, lineas } de la hoja
         let _factSeq = 0;
+        // v3.10.92: varias facturas a la vez. `factCola` las tiene todas (en espera, leyendo,
+        // lista, error, registrada); `fact` es la abierta. Y facturas de OTROS proveedores
+        // (Nacex, hosting, SEO, software…): sin pedidos que cotejar, se comprueban la suma,
+        // el IVA, el número, la cuenta y que sea lo mismo que en sus facturas anteriores.
+        let factCola = [];
+        let _factProcesando = false, _factAbiertaManual = false;
+        const FACT_ENVIO_MAX_DEFECTO = 15;   // € por encima de los cuales un envío se marca
+        const FACT_UE = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'];
+        function factEnvioMax() { try { const n = parseFloat(localStorage.getItem('tradutema_fact_envio_max')); return (n > 0) ? n : FACT_ENVIO_MAX_DEFECTO; } catch (e) { return FACT_ENVIO_MAX_DEFECTO; } }
+        function factSetEnvioMax(v) { const n = parseFloat(v); if (n > 0) { try { localStorage.setItem('tradutema_fact_envio_max', String(n)); } catch (e) {} } if (fact && fact.lineas) { factEvaluar(); factRender(); factRenderCola(); } }
 
         function factUmbral() { try { const n = parseInt(localStorage.getItem('tradutema_fact_umbral'), 10); return (n >= 0 && n <= 95) ? n : FACT_UMBRAL_MARGEN_DEFECTO; } catch (e) { return FACT_UMBRAL_MARGEN_DEFECTO; } }
         function factSetUmbral(v) { const n = parseInt(v, 10); if (n >= 0 && n <= 95) { try { localStorage.setItem('tradutema_fact_umbral', String(n)); } catch (e) {} } if (fact && fact.lineas) { factEvaluar(); factRender(); } }
@@ -14353,10 +14403,19 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             document.getElementById('homeBtn').style.display = 'flex';
             document.querySelector('main.main').classList.add('ancha');   // la tabla no cabe en 700 px
             const u = document.getElementById('factUmbral'); if (u) u.value = factUmbral();
-            factRender();
+            const em = document.getElementById('factEnvioMax'); if (em) em.value = factEnvioMax();
+            factRender(); factRenderCola();
             factCargarHistorial().then(() => factRenderHistorial()).catch(e => { const h = document.getElementById('factHistorialBody'); if (h) h.innerHTML = '<div style="color:#991b1b;">No se pudo leer el historial: ' + escapeHtml(e.message || String(e)) + '</div>'; });
         }
-        function factSalir() { fact = null; factRender(); showHomeScreen(); }
+        function factSalir() { fact = null; factCola = []; factRenderCola(); factRender(); factEstado('', ''); showHomeScreen(); }
+        // v3.10.92: quitar la abierta de la cola (y abrir la siguiente, si la hay)
+        function factDescartar() {
+            if (!fact) return;
+            factCola = factCola.filter(x => x.id !== fact.id);
+            if (!factCola.length) { factSalir(); return; }
+            fact = factCola.find(x => x.fase === 'lista') || null;
+            factRender(); factRenderCola();
+        }
 
         // ---------- historial (hoja) ----------
         async function factCargarHistorial(forzar) {
@@ -14372,11 +14431,52 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factDragLeave(e) { e.currentTarget.classList.remove('over'); }
         function factDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) factArchivoElegido(f); }
         function factArchivoElegido(files) {
-            const f = files && files[0]; if (!f) return;
-            procesarFactura(f).catch(err => {
-                factEstado('❌ ' + ((err && err.message) || err), 'error');
-                if (fact) { fact.error = (err && err.message) || String(err); factRender(); }
+            const lista = Array.from(files || []).filter(Boolean); if (!lista.length) return;
+            lista.forEach(f => factCola.push({ id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: /\.docx?$/i.test(f.name || '') }, fase: 'espera', lineas: [], checks: [], registrada: null }));
+            _factAbiertaManual = false;
+            factRenderCola();
+            factProcesarCola();
+        }
+        // v3.10.92: se leen de una en una (una sola llamada a Claude a la vez); cada una
+        // sale en la cola con su veredicto y se abre la última leída, salvo que hayas
+        // abierto otra a mano mientras tanto.
+        async function factProcesarCola() {
+            if (_factProcesando) return; _factProcesando = true;
+            try {
+                for (;;) {
+                    const it = factCola.find(x => x.fase === 'espera'); if (!it) break;
+                    const pos = factCola.length > 1 ? ' (' + (factCola.indexOf(it) + 1) + ' de ' + factCola.length + ')' : '';
+                    try { await procesarFactura(it, pos); }
+                    catch (err) {
+                        it.fase = 'error'; it.error = (err && err.message) || String(err);
+                        factEstado('❌ ' + it.archivo.nombre + ': ' + it.error, 'error');
+                        if (!fact || !_factAbiertaManual) { fact = it; factRender(); }
+                    }
+                    factRenderCola();
+                }
+            } finally { _factProcesando = false; }
+        }
+        function factRenderCola() {
+            const el = document.getElementById('factCola'); if (!el) return;
+            if (factCola.length < 2) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+            el.classList.remove('hidden');
+            let html = '<div class="fact-cola"><div class="fila cab"><span></span><span>Factura</span><span class="r">Total</span><span>Comprobación</span><span></span></div>';
+            factCola.forEach(it => {
+                const abierta = !!(fact && fact.id === it.id);
+                let icono, texto, cls;
+                if (it.fase === 'error') { icono = '❌'; texto = it.error || 'error'; cls = 'v-err'; }
+                else if (it.fase !== 'lista') { icono = '⏳'; texto = it.fase === 'leyendo' ? 'leyendo…' : 'en espera'; cls = 'v-dim'; }
+                else if (it.registrada) { icono = '✅'; texto = 'registrada · arrastra el PDF a Dougs'; cls = 'v-ok'; }
+                else { icono = it.resultado.nivel === 'err' ? '❌' : it.resultado.nivel === 'warn' ? '⚠️' : '✔'; texto = it.resumenCorto || it.resultado.texto; cls = 'v-' + it.resultado.nivel; }
+                const quien = it.fase === 'lista' ? (it.tipo === 'servicio' ? (it.proveedorNombre || it.proveedorFactura.nombre) : (it.proveedor ? it.proveedor.nombre : it.proveedorFactura.nombre)) : '';
+                const nombre = it.fase === 'lista' ? '<b>' + escapeHtml(quien || '(sin nombre)') + '</b> · ' + escapeHtml(it.numero || '?') + ' · ' + factFecha(it.fecha) : escapeHtml(it.archivo.nombre);
+                html += '<div class="fila' + (abierta ? ' sel' : '') + '" onclick="factAbrir(\'' + it.id + '\')"><span>' + icono + '</span><span>' + nombre + '</span><span class="r">' + (it.fase === 'lista' ? factImporte(it.total, it.moneda) : '') + '</span><span class="' + cls + '">' + escapeHtml(texto) + '</span><span class="r v-dim">' + (abierta ? '▼ abierta' : (it.fase === 'lista' || it.fase === 'error' ? 'abrir →' : '')) + '</span></div>';
             });
+            el.innerHTML = html + '</div>';
+        }
+        function factAbrir(id) {
+            const it = factCola.find(x => x.id === id); if (!it || (it.fase !== 'lista' && it.fase !== 'error')) return;
+            fact = it; _factAbiertaManual = true; factRender(); factRenderCola();
         }
         function factEstado(msg, tipo) {
             const el = document.getElementById('factEstadoLectura'); if (!el) return;
@@ -14384,13 +14484,16 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             el.className = 'fact-estado ' + (tipo || '');
             el.innerHTML = msg ? ((tipo === 'cargando' ? '<span class="spinner" style="border-top-color:#1d4ed8;"></span> ' : '') + escapeHtml(msg)) : '';
         }
-        async function procesarFactura(file) {
-            const nombre = file.name || 'factura';
-            const esDocx = /\.docx?$/i.test(nombre);
+        async function procesarFactura(it, pos) {
+            if (it && !it.archivo && typeof it.arrayBuffer === 'function') {   // compat: un File suelto (llamadas antiguas)
+                const f = it; it = { id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: /\.docx?$/i.test(f.name || '') }, fase: 'espera', lineas: [], checks: [], registrada: null };
+                factCola.push(it); _factAbiertaManual = false;
+            }
+            const file = it.file, nombre = it.archivo.nombre, esDocx = it.archivo.esDocx;
+            pos = pos || '';
+            it.fase = 'leyendo'; factRenderCola();
             if (!esDocx && !/\.pdf$/i.test(nombre) && file.type !== 'application/pdf') throw new Error('Solo PDF o DOCX (' + nombre + ')');
-            fact = { id: 'fact-' + Date.now() + '-' + (++_factSeq), archivo: { nombre: nombre, size: file.size, esDocx: esDocx }, fase: 'leyendo', lineas: [], checks: [], registrada: null };
-            factRender();
-            factEstado(esDocx ? 'Convirtiendo ' + nombre + ' a PDF (Drive)…' : 'Leyendo ' + nombre + '…', 'cargando');
+            factEstado((esDocx ? 'Convirtiendo ' + nombre + ' a PDF (Drive)' : 'Leyendo ' + nombre) + pos + '…', 'cargando');
             const bytesOrig = new Uint8Array(await file.arrayBuffer());
             let pdfBytes = bytesOrig, pdfNombre = nombre;
             if (esDocx) {
@@ -14398,33 +14501,39 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 if (!r || !r.success || !r.contenido) throw new Error('No se pudo convertir el DOCX a PDF: ' + ((r && r.error) || 'sin respuesta'));
                 pdfBytes = _b64ToBytes(r.contenido); pdfNombre = r.nombre || nombre.replace(/\.docx?$/i, '.pdf');
             }
-            fact.pdf = { nombre: pdfNombre, bytes: pdfBytes };
-            factEstado('Extrayendo el texto de ' + pdfNombre + '…', 'cargando');
+            it.pdf = { nombre: pdfNombre, bytes: pdfBytes };
+            factEstado('Extrayendo el texto de ' + pdfNombre + pos + '…', 'cargando');
             const lectura = await factTextoDePdf(pdfBytes);
-            fact.texto = lectura.texto; fact.numPaginas = lectura.numPaginas;
+            it.texto = lectura.texto; it.numPaginas = lectura.numPaginas;
             let ext = null;
             const key = navCountKey();
             if (key) {
-                factEstado('Interpretando la factura con Claude…', 'cargando');
-                if ((fact.texto || '').replace(/\s+/g, '').length < 40) {
+                factEstado('Interpretando ' + pdfNombre + ' con Claude' + pos + '…', 'cargando');
+                if ((it.texto || '').replace(/\s+/g, '').length < 40) {
                     const imgs = await factPaginasAImagenes(pdfBytes, 4);
                     ext = await factExtraerConClaude(key, null, imgs);
                 } else {
-                    ext = await factExtraerConClaude(key, fact.texto, null);
+                    ext = await factExtraerConClaude(key, it.texto, null);
                 }
-                fact.lecturaAproximada = false;
+                it.lecturaAproximada = false;
             } else {
-                ext = factExtraerConRegex(fact.texto || '');
-                fact.lecturaAproximada = true;
+                ext = factExtraerConRegex(it.texto || '');
+                it.lecturaAproximada = true;
             }
             await factCargarHistorial().catch(() => null);
-            factAplicarExtraccion(ext);
-            factEstado('Buscando los pedidos en WooCommerce…', 'cargando');
-            await factBuscarPedidos();
-            fact.fase = 'lista';
-            factEvaluar();
+            factAplicarExtraccion(ext, it);
+            if (it.tipo !== 'servicio') {
+                factEstado('Buscando los pedidos en WooCommerce' + pos + '…', 'cargando');
+                await factBuscarPedidos(it);
+            }
+            it.fase = 'lista';
+            // evaluar sobre `fact` (las comprobaciones trabajan con la abierta); si tenías otra
+            // abierta a mano, se vuelve a ella
+            const abierta = fact;
+            fact = it; factEvaluar();
+            if (_factAbiertaManual && abierta && abierta !== it && factCola.indexOf(abierta) > -1) fact = abierta;
             factEstado('', '');
-            factRender();
+            factRender(); factRenderCola();
         }
         async function factTextoDePdf(bytes) {
             const doc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
@@ -14469,25 +14578,35 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         }
 
         // ---------- 2) estructura de la factura (Claude, o regex sin clave) ----------
-        const FACT_PROMPT = 'Extrae los datos de esta factura de un traductor (proveedor de Tradutema). Devuelve SOLO un JSON, sin comentarios ni ```:\n' +
-            '{"proveedor":{"nombre":"","nif":"","email":"","iban":""},"numero":"","fecha":"YYYY-MM-DD","moneda":"EUR",' +
-            '"lineas":[{"texto":"la línea tal cual","pedido":"","presupuesto":"","concepto":"","importe":0}],"base":0,"iva":0,"retencion":0,"total":0}\n' +
-            'Reglas: una entrada en "lineas" por cada concepto facturado. "pedido" = número de pedido web de Tradutema (5 o 6 dígitos; suele ir tras REF., Ref, Pedido, Order, nº, #). ' +
+        // v3.10.92: un solo prompt para facturas de traductores y de cualquier otro proveedor
+        // (mensajería, hosting, SEO, software, créditos…). Los campos de envío solo se
+        // rellenan en facturas de mensajería; "extras" son los recargos generales.
+        const FACT_PROMPT = 'Extrae los datos de esta factura recibida por Tradutema (agencia de traducción jurada; sus proveedores son traductores, mensajería, hosting, SEO, publicidad, software, créditos de API…). Devuelve SOLO un JSON, sin comentarios ni ```:\n' +
+            '{"tipo":"traductor","proveedor":{"nombre":"","nif":"","email":"","iban":"","pais":"ES"},"numero":"","fecha":"YYYY-MM-DD","moneda":"EUR","periodo":{"desde":"","hasta":""},' +
+            '"lineas":[{"texto":"la línea tal cual","pedido":"","presupuesto":"","concepto":"","cantidad":1,"importe":0,"fecha":"","servicio":"","destino":"","destinatario":"","bultos":0,"kg":0}],' +
+            '"extras":[{"concepto":"","importe":0}],"base":0,"ivaPct":0,"iva":0,"retencion":0,"total":0}\n' +
+            'Reglas: "tipo" = "traductor" si factura traducciones (conceptos con nº de pedido, referencia de presupuesto, idiomas, palabras o documentos traducidos); "servicio" en cualquier otro caso. ' +
+            'Una entrada en "lineas" por cada concepto o envío facturado, en el orden de la factura; no metas en "lineas" los totales ni los recargos generales. ' +
+            '"pedido" = número de pedido web de Tradutema (5 o 6 dígitos; suele ir tras REF., Ref, Pedido, Order, nº, #). ' +
             '"presupuesto" = referencia de presupuesto tipo 1012-04-W (4 dígitos, guion, 2 o 3 dígitos, guion, letra). Si una línea no trae ninguno de los dos, déjalos "". ' +
-            '"importe" = importe de la línea en número con punto decimal (sin símbolo). "base" = suma antes de impuestos; "iva" y "retencion" en euros (0 si no aparecen o son 0 %); "total" = importe final a pagar. ' +
-            '"iban" sin espacios si aparece. "numero" = número de la factura tal cual (p. ej. 77/2026 o 2026-4434). "fecha" = fecha de emisión en formato YYYY-MM-DD. Si un dato no aparece, "" o 0.';
+            '"concepto" = descripción corta del concepto, sin el importe. "cantidad" = unidades (1 si no aparece). "importe" = importe de la línea en número con punto decimal (sin símbolo). ' +
+            'Solo en envíos de mensajería (Nacex, MRW, Correos, SEUR…): "fecha" = fecha del envío (YYYY-MM-DD), "servicio" = código o nombre del servicio (NX19, SAB, 8:30H…), "destino" = población, "destinatario" = nombre, "bultos" y "kg" si aparecen; en las demás facturas déjalos "" o 0. ' +
+            '"extras" = recargos o conceptos generales que se suman aparte de las líneas (seguro, combustible, gestión, internacional, aduanas, otros cargos…), con su importe, solo los distintos de 0; [] si no hay. ' +
+            '"base" = base imponible (suma antes de impuestos); "ivaPct" = porcentaje de IVA/TVA/tax aplicado (0 si exenta, inversión del sujeto pasivo o reverse charge); "iva" y "retencion" en la moneda de la factura (0 si no aparecen); "total" = importe final a pagar. ' +
+            '"periodo" = periodo facturado si lo indica (hosting, suscripción…), en YYYY-MM-DD; "" si no. "proveedor.pais" = código ISO de 2 letras del país del EMISOR (ES, FR, US…), por su dirección o su NIF. ' +
+            '"iban" sin espacios si aparece (si solo aparece parte de la cuenta, tal cual). "numero" = número de la factura tal cual (p. ej. 77/2026, 2026-4434, A 21299). "fecha" = fecha de emisión en formato YYYY-MM-DD. Si un dato no aparece, "" o 0.';
         async function factExtraerConClaude(key, texto, imagenes) {
             const content = [];
             if (imagenes) imagenes.forEach(im => content.push({ type: 'image', source: { type: 'base64', media_type: im.mediaType, data: im.data } }));
             content.push({ type: 'text', text: FACT_PROMPT + (texto ? '\n\nTEXTO DE LA FACTURA:\n' + texto.slice(0, 20000) : '') });
-            const body = { model: NAV_COUNT.model, max_tokens: 4000, temperature: 0, messages: [{ role: 'user', content: content }] };
+            const body = { model: NAV_COUNT.model, max_tokens: 8000, temperature: 0, messages: [{ role: 'user', content: content }] };   // v3.10.92: 8000 (una factura de Nacex trae decenas de envíos)
             let ultimo = null;
             for (let intento = 1; intento <= 3; intento++) {
                 if (intento > 1) await new Promise(r => setTimeout(r, 1500 * intento));
-                const resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body) });
+                const resp = await fetchClaude(key, body);
                 const txt = await resp.text();
                 if (resp.status === 401 || resp.status === 403) throw new Error('Claude rechaza la clave configurada en Ajustes (HTTP ' + resp.status + ')');
-                if (resp.status !== 200) { ultimo = 'HTTP ' + resp.status; continue; }
+                if (resp.status !== 200) { ultimo = mensajeErrorClaude(resp.status, txt); continue; }
                 try {
                     const j = JSON.parse(txt);
                     const raw = (j.content && j.content[0] && j.content[0].text) ? j.content[0].text.trim() : '';
@@ -14523,21 +14642,35 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 .find(l => l.length >= 3 && l.length <= 60 && !/\d/.test(l) && /[a-záéíóúñ]/i.test(l) && !/factura|invoice|fecha|cliente|tradutema|pardo|reglamento|datos|iban|swift|concepto|descripci|importe|total|base|iva|^seg[uú]n|direcci|domicilio|calle|avda|avenida|plaza|^c\/|n[uú]mero|\bde$|^(?:el|la|los|las|de|del)\b/i.test(l)) || '').trim();
             return { proveedor: { nombre: nombreProv, nif: nif, email: '', iban: iban }, numero: numero, fecha: fecha, moneda: 'EUR', lineas: lineas, base: base, iva: 0, retencion: 0, total: total || base };
         }
-        function factAplicarExtraccion(ext) {
+        function factAplicarExtraccion(ext, it) {
+            it = it || fact;
             const p = ext.proveedor || {};
-            fact.proveedorFactura = { nombre: String(p.nombre || '').trim(), nif: String(p.nif || '').trim(), email: String(p.email || '').trim(), iban: String(p.iban || '').replace(/\s/g, '').toUpperCase() };
-            fact.numero = String(ext.numero || '').trim();
-            fact.fecha = String(ext.fecha || '').trim();
-            fact.moneda = String(ext.moneda || 'EUR').toUpperCase();
-            fact.base = factNum(ext.base); fact.iva = factNum(ext.iva); fact.retencion = factNum(ext.retencion); fact.total = factNum(ext.total);
-            fact.lineas = (ext.lineas || []).map((l, i) => ({
+            it.proveedorFactura = { nombre: String(p.nombre || '').trim(), nif: String(p.nif || '').trim(), email: String(p.email || '').trim(), iban: String(p.iban || '').replace(/\s/g, '').toUpperCase() };
+            it.pais = String(p.pais || '').trim().toUpperCase().slice(0, 2);
+            it.tipoClaude = String(ext.tipo || '').toLowerCase();
+            it.numero = String(ext.numero || '').trim();
+            it.fecha = String(ext.fecha || '').trim();
+            it.moneda = String(ext.moneda || 'EUR').toUpperCase();
+            it.periodo = { desde: String((ext.periodo || {}).desde || '').trim(), hasta: String((ext.periodo || {}).hasta || '').trim() };
+            it.base = factNum(ext.base); it.iva = factNum(ext.iva); it.retencion = factNum(ext.retencion); it.total = factNum(ext.total);
+            it.ivaPct = factNum(ext.ivaPct);
+            if (!it.ivaPct && it.base > 0 && it.iva > 0) it.ivaPct = Math.round(it.iva / it.base * 1000) / 10;
+            it.extras = (ext.extras || []).map(e => ({ concepto: String(e.concepto || '').trim(), importe: factNum(e.importe) })).filter(e => e.concepto && e.importe);
+            it.lineas = (ext.lineas || []).map((l, i) => ({
                 clave: 'L' + (i + 1), texto: String(l.texto || ''), concepto: String(l.concepto || l.texto || '').trim(),
                 pedido: String(l.pedido || '').replace(/\D/g, ''), presupuesto: String(l.presupuesto || '').trim().toUpperCase(),
-                importe: factNum(l.importe), woo: null, estado: 'pendiente', avisos: []
+                importe: factNum(l.importe), cantidad: factNum(l.cantidad) || 1, fechaLinea: String(l.fecha || '').trim(),
+                servicio: String(l.servicio || '').trim(), destino: String(l.destino || '').trim(), destinatario: String(l.destinatario || '').trim(),
+                bultos: factNum(l.bultos), kg: factNum(l.kg),
+                woo: null, estado: 'pendiente', avisos: []
             }));
-            if (!fact.total && fact.lineas.length) fact.total = fact.lineas.reduce((s, l) => s + l.importe, 0);
-            // proveedor de la pestaña Traductores: por email, o por nombre
-            fact.proveedor = factEmparejarProveedor(fact.proveedorFactura);
+            if (!it.total && it.lineas.length) it.total = it.lineas.reduce((s, l) => s + l.importe, 0) + it.extras.reduce((s, e) => s + e.importe, 0);
+            if (!it.tipoClaude && it.lineas.some(l => l.pedido || l.presupuesto)) it.tipoClaude = 'traductor';   // lectura por regex: con nº de pedido, huele a traductor
+            // proveedor de la pestaña Traductores: por email, o por nombre. v3.10.92: si Claude
+            // dice que no es de traducción, el parecido de nombre tiene que ser claro (2 palabras);
+            // sin traductor emparejado, es un proveedor de servicios.
+            it.proveedor = factEmparejarProveedor(it.proveedorFactura, it.tipoClaude === 'servicio');
+            it.tipo = it.proveedor ? 'traductor' : 'servicio';
         }
         function factProveedoresUnicos() {
             const m = {};
@@ -14568,7 +14701,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             factAliasClaves(pf || {}).forEach(k => { delete a[k]; });
             try { localStorage.setItem('tradutema_fact_alias', JSON.stringify(a)); } catch (e) {}
         }
-        function factEmparejarProveedor(pf) {
+        function factEmparejarProveedor(pf, estricto) {
             const lista = factProveedoresUnicos();
             // 1) lo que ya elegiste a mano para este NIF / IBAN / nombre / email
             const alias = factAliasLeer();
@@ -14579,7 +14712,10 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             // llevar el nombre corto, "Marysol", y la factura el completo)
             const hist = (_factHistorial && _factHistorial.facturas) || [];
             const prev = hist.find(f => (pf.nif && factNorm(f.NIF) === factNorm(pf.nif)) || (pf.iban && String(f.IBAN || '').replace(/\s/g, '').toUpperCase() === pf.iban));
-            if (prev) { const p = lista.find(x => factNorm(x.nombre) === factNorm(prev.Proveedor)); if (p) return p; return { nombre: prev.Proveedor, email: '' }; }
+            if (prev) {
+                if (prev.Tipo === 'servicio') return null;   // v3.10.92: ya registrado como proveedor de servicios
+                const p = lista.find(x => factNorm(x.nombre) === factNorm(prev.Proveedor)); if (p) return p; return { nombre: prev.Proveedor, email: '' };
+            }
             const email = factNorm(pf.email);
             if (email) { const porEmail = lista.find(p => factNorm(p.email) === email); if (porEmail) return porEmail; }
             const nombre = factNorm(pf.nombre);
@@ -14591,23 +14727,28 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 const puntos = tp.filter(t => tokensFact.indexOf(t) > -1).length;
                 if (puntos > mejorPuntos) { mejorPuntos = puntos; mejor = p; }
             });
+            if (estricto && mejorPuntos < 2) return null;   // v3.10.92
             return mejorPuntos ? mejor : null;
         }
         function factCambiarProveedor(nombre) {
             const p = factProveedoresUnicos().find(x => x.nombre === nombre) || null;
             fact.proveedor = p;
+            fact.tipo = p ? 'traductor' : 'servicio';   // v3.10.92
             if (p) factAliasGuardar(fact.proveedorFactura, p.nombre); else factAliasOlvidar(fact.proveedorFactura);   // v3.10.69
-            factBuscarPedidos().then(() => { factEvaluar(); factRender(); }).catch(() => { factEvaluar(); factRender(); });
+            const fin = () => { factEvaluar(); factRender(); factRenderCola(); };
+            if (!p) { fin(); return; }
+            factBuscarPedidos().then(fin).catch(fin);
         }
 
         // ---------- 3) pedidos en WooCommerce ----------
-        async function factBuscarPedidos() {
-            const lineas = fact.lineas.filter(l => l.pedido || l.presupuesto);
+        async function factBuscarPedidos(it) {
+            it = it || fact;
+            const lineas = it.lineas.filter(l => l.pedido || l.presupuesto);
             if (!lineas.length) return;
-            const r = await apiPost({ action: 'buscarPedidosFactura', lineas: lineas.map(l => ({ clave: l.clave, pedido: l.pedido, presupuesto: l.presupuesto })), proveedor: fact.proveedor ? fact.proveedor.nombre : '' }, { retry: true, attempts: 2, timeoutMs: 120000 });
+            const r = await apiPost({ action: 'buscarPedidosFactura', lineas: lineas.map(l => ({ clave: l.clave, pedido: l.pedido, presupuesto: l.presupuesto })), proveedor: it.proveedor ? it.proveedor.nombre : '' }, { retry: true, attempts: 2, timeoutMs: 120000 });
             if (!r || !r.success) throw new Error('No se pudieron consultar los pedidos: ' + ((r && r.error) || 'sin respuesta'));
             (r.lineas || []).forEach(res => {
-                const l = fact.lineas.find(x => x.clave === res.clave); if (!l) return;
+                const l = it.lineas.find(x => x.clave === res.clave); if (!l) return;
                 l.woo = res;
                 if (res.pedido && !l.pedido) l.pedido = res.pedido;
                 if (res.presupuesto && !l.presupuesto) l.presupuesto = res.presupuesto;
@@ -14616,6 +14757,11 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
 
         // ---------- 4) comprobaciones ----------
         function factEvaluar() {
+            if (fact.tipo === 'servicio') { factEvaluarServicio(); return; }
+            factEvaluarTraductor();
+            fact.resumenCorto = fact.resultado.texto.replace(/^\S+\s/, '');
+        }
+        function factEvaluarTraductor() {
             const checks = []; const add = (nivel, texto) => checks.push({ nivel: nivel, texto: texto });
             const umbral = factUmbral();
             const hist = _factHistorial || { facturas: [], lineas: [] };
@@ -14689,6 +14835,241 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             fact.resultado = nErr ? { nivel: 'err', texto: '❌ ' + nErr + (nErr === 1 ? ' error: no validar sin corregir' : ' errores: no validar sin corregir') } : nWarn ? { nivel: 'warn', texto: '⚠️ Revisar ' + nWarn + (nWarn === 1 ? ' aviso antes de pagar' : ' avisos antes de pagar') } : { nivel: 'ok', texto: '✅ Todo correcto: se puede pagar' };
         }
 
+        // ---------- 4b) v3.10.92: otros proveedores (mensajería, hosting, SEO, software…) ----------
+        // Sin pedidos que cotejar: se comprueban la suma, el IVA, el número, la cuenta y, sobre
+        // todo, que sea lo mismo que en sus facturas anteriores registradas en la hoja.
+        const factImporte = (v, moneda) => { const t = factEur(v); return (moneda && moneda !== 'EUR') ? t.replace(' €', ' ' + moneda) : t; };
+        const factMesCorto = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})/); return m ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][parseInt(m[2], 10) - 1] + ' ' + m[1].slice(2) : '?'; };
+        // concepto sin números ni fechas: "Hosting … (24/11/2026 - 23/12/2026)" es el mismo concepto cada mes
+        function factConceptoNorm(s) { return factNorm(String(s || '').replace(/\d[\d.,/:-]*/g, ' ')).replace(/\b(de|del|la|el|los|las|y|a|en|por|con|para|the|of|to|from|and|mes|month)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+        function factConceptoParecido(a, b) {
+            const na = factConceptoNorm(a), nb = factConceptoNorm(b);
+            if (!na || !nb) return false;
+            if (na === nb) return true;
+            const ta = na.split(' ').filter(t => t.length > 2), tb = nb.split(' ').filter(t => t.length > 2);
+            if (!ta.length || !tb.length) return false;
+            const comunes = ta.filter(t => tb.indexOf(t) > -1).length;
+            return comunes / Math.max(ta.length, tb.length) >= 0.5;
+        }
+        function factExtrasDe(f) { try { const x = JSON.parse(f.Extras || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+        // facturas anteriores de este proveedor de servicios (por NIF, o por nombre), la más reciente primero
+        function factServicioAnteriores(it) {
+            const pf = it.proveedorFactura, hist = _factHistorial || { facturas: [], lineas: [] };
+            return hist.facturas.filter(f => f.Tipo === 'servicio' && String(f.FacturaId) !== String(it.id) &&
+                ((pf.nif && f.NIF && factNorm(f.NIF) === factNorm(pf.nif)) || (pf.nombre && factNorm(f.Proveedor) === factNorm(pf.nombre)) || (it.proveedorNombre && factNorm(f.Proveedor) === factNorm(it.proveedorNombre))))
+                .sort((a, b) => String(b.FechaFactura).localeCompare(String(a.FechaFactura)));
+        }
+        function factEvaluarServicio() {
+            const checks = []; const add = (nivel, texto) => checks.push({ nivel: nivel, texto: texto });
+            const hist = _factHistorial || { facturas: [], lineas: [] };
+            const pf = fact.proveedorFactura, mon = fact.moneda || 'EUR', eur = v => factImporte(v, mon);
+            const anteriores = factServicioAnteriores(fact);
+            fact.proveedorNombre = anteriores.length ? anteriores[0].Proveedor : (pf.nombre || '').trim();   // el nombre con el que ya se registró
+            const prov = fact.proveedorNombre || '(proveedor sin nombre)';
+            const ultimas = anteriores.slice(0, 6), ult = ultimas[0] || null;
+            const lineasPrev = hist.lineas.filter(l => ultimas.some(f => String(f.FacturaId) === String(l.FacturaId)));
+            const lineasUlt = ult ? lineasPrev.filter(l => String(l.FacturaId) === String(ult.FacturaId)) : [];
+            fact.lineas.forEach(l => { l.avisos = []; l.oculta = false; l.partes = null; l.estado = 'ok'; l.anterior = null; l.woo = null; l.margen = null; l.pct = null; l.cliente = null; });
+            const esEnvios = fact.lineas.length > 0 && fact.lineas.filter(l => l.servicio || l.destino).length >= fact.lineas.length / 2;
+            fact.esEnvios = esEnvios;
+            const unidad = esEnvios ? 'envío' : 'concepto';
+            fact.servicio = { ultimas: ultimas, igual: false, nRaros: 0, resumenNormales: '', historialTexto: ultimas.slice(0, 3).map(f => factMesCorto(f.FechaFactura) + ' ' + factImporte(factNum(f.Total), f.Moneda).replace(/ (€|[A-Z]{3})$/, '')).join(' · ') };
+            if (fact.tipoClaude === 'traductor') add('warn', 'Parece una factura de traducciones pero el emisor no está en la pestaña Traductores: si es un traductor, elígelo en el desplegable');
+            // --- sumas ---
+            const sumaLineas = fact.lineas.reduce((s, l) => s + l.importe, 0);
+            const sumaExtras = (fact.extras || []).reduce((s, e) => s + e.importe, 0);
+            const base = fact.base || 0, ref = base || fact.total;
+            const n = fact.lineas.length, plural = n === 1 ? '' : 's';
+            if (!n) add('warn', 'No se ha podido leer ningún ' + unidad + ' de la factura, solo el total');
+            else if (Math.abs(sumaLineas + sumaExtras - ref) <= 0.011) add('ok', n + ' ' + unidad + plural + ' = ' + eur(sumaLineas) + (sumaExtras ? ' + recargos ' + eur(sumaExtras) : '') + ' = ' + (base ? 'base' : 'total') + ' ' + eur(ref));
+            else add('err', 'La suma de los ' + unidad + 's (' + eur(sumaLineas) + (sumaExtras ? ' + recargos ' + eur(sumaExtras) + ' = ' + eur(sumaLineas + sumaExtras) : '') + ') no coincide con ' + (base ? 'la base (' + eur(base) + ')' : 'el total (' + eur(fact.total) + ')'));
+            if (base && fact.total && Math.abs(base + fact.iva - fact.retencion - fact.total) > 0.011) add('err', 'Base + IVA − retención (' + eur(base + fact.iva - fact.retencion) + ') no coincide con el total (' + eur(fact.total) + ')');
+            // --- IVA ---
+            const pct = fact.ivaPct || 0, pais = (fact.pais || '').toUpperCase();
+            if (base && pct && Math.abs(base * pct / 100 - fact.iva) > 0.02) add('err', 'El IVA no cuadra: el ' + pct + ' % de ' + eur(base) + ' son ' + eur(base * pct / 100) + ' y la factura pone ' + eur(fact.iva));
+            if (ult && ult.IVAPct !== '' && ult.IVAPct != null) {
+                const pctAnt = factNum(ult.IVAPct);
+                if (Math.abs(pctAnt - pct) < 0.01) add('ok', (pct ? 'IVA ' + pct + ' %' : 'Sin IVA') + ', como en las anteriores');
+                else add('warn', 'IVA ' + pct + ' % (en la anterior, ' + ult.NumeroFactura + ', era ' + pctAnt + ' %)');
+            } else if (pais === 'FR') {
+                add(pct === 20 ? 'ok' : 'warn', pct === 20 ? 'TVA 20 % (proveedor francés)' : 'Proveedor francés con TVA ' + pct + ' % (lo normal es 20 %)');
+            } else if (pais) {
+                const ue = FACT_UE.indexOf(pais) > -1;
+                if (pct > 0) add('warn', 'Lleva IVA ' + pct + ' % (' + eur(fact.iva) + '): un proveedor de ' + pais + ' a Tradutema EURL (Francia) suele facturar sin IVA (' + (ue ? 'inversión del sujeto pasivo' : 'fuera de la UE') + '), salvo que no tenga tu nº de IVA intracomunitario');
+                else add('ok', 'Sin IVA (' + (ue ? 'intracomunitaria, inversión del sujeto pasivo' : 'proveedor fuera de la UE') + ')');
+            } else if (pct > 0) add('info', 'IVA ' + pct + ' % (' + eur(fact.iva) + ')');
+            else add('ok', 'Sin IVA');
+            if (fact.retencion > 0.001) add('err', 'Lleva retención (' + eur(fact.retencion) + '): no procede (Tradutema no es pagador en España)');
+            if (ult && ult.Moneda && ult.Moneda !== mon) add('warn', 'Moneda ' + mon + ' (las anteriores, en ' + ult.Moneda + ')');
+            else if (mon !== 'EUR') add(ult ? 'ok' : 'info', 'En ' + mon + (ult ? ', como las anteriores' : ''));
+            // --- número y fecha ---
+            const repetida = fact.numero && anteriores.find(f => factNorm(f.NumeroFactura) === factNorm(fact.numero));
+            if (repetida) add('err', 'El nº ' + fact.numero + ' ya se registró el ' + factFecha(repetida.FechaRegistro) + ' (transferencia ' + factFecha(repetida.FechaTransferencia) + ')');
+            else if (fact.numero) {
+                const numFin = s => parseInt((String(s).match(/\d+/g) || []).pop(), 10);
+                const nA = numFin(fact.numero), nB = ult ? numFin(ult.NumeroFactura) : NaN;
+                if (ult && !isNaN(nA) && !isNaN(nB) && nA < nB) add('warn', 'El nº ' + fact.numero + ' es anterior al último registrado (' + ult.NumeroFactura + ', ' + factFecha(ult.FechaFactura) + ')');
+                else add('ok', 'Nº ' + fact.numero + ' no registrado antes' + (ult ? ' (última: ' + ult.NumeroFactura + ', ' + factFecha(ult.FechaFactura) + ')' : ''));
+            } else add('warn', 'No se ha podido leer el número de factura');
+            if (fact.fecha) {
+                const hoy = factHoyIso();
+                if (fact.fecha > hoy) add('warn', 'Fecha de factura futura (' + factFecha(fact.fecha) + ')');
+                else if ((new Date(hoy) - new Date(fact.fecha)) / 86400000 > 90) add('warn', 'Factura de hace más de 90 días (' + factFecha(fact.fecha) + ')');
+                const mes = fact.fecha.slice(0, 7);
+                const mismoMes = anteriores.filter(f => String(f.FechaFactura).slice(0, 7) === mes);
+                const meses = ultimas.map(f => String(f.FechaFactura).slice(0, 7));
+                const mensual = ultimas.length >= 2 && new Set(meses).size === meses.length;
+                if (mismoMes.length) add(mensual ? 'warn' : 'info', 'Ya hay ' + mismoMes.length + ' factura' + (mismoMes.length === 1 ? '' : 's') + ' de este proveedor en ' + factMesCorto(fact.fecha) + ' (' + mismoMes.map(f => f.NumeroFactura + ', ' + factImporte(factNum(f.Total), f.Moneda)).join('; ') + ')');
+                else if (mensual) add('ok', 'Una factura por mes: ' + factMesCorto(fact.fecha) + ' no estaba registrado');
+            } else add('warn', 'No se ha podido leer la fecha de la factura');
+            // --- identidad: NIF y cuenta ---
+            if (ult) {
+                if (pf.nif && ult.NIF && factNorm(pf.nif) !== factNorm(ult.NIF)) add('warn', 'El NIF cambia respecto a la anterior (' + ult.NIF + ' → ' + pf.nif + ')');
+                const ibanAnt = String(ult.IBAN || '').replace(/\s/g, '').toUpperCase();
+                if (pf.iban && ibanAnt) add(pf.iban === ibanAnt ? 'ok' : 'err', pf.iban === ibanAnt ? 'Cuenta igual que en la factura anterior' : 'La cuenta cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + pf.iban.slice(-4) + '): confírmalo con el proveedor antes de pagar');
+            } else if (pf.iban) add('info', 'Cuenta …' + pf.iban.slice(-4) + ': queda como referencia');
+            // --- periodo (hosting, suscripciones) ---
+            const per = fact.periodo || {};
+            if (per.desde && ult && ult.PeriodoHasta) {
+                const dias = Math.round((new Date(per.desde) - new Date(ult.PeriodoHasta)) / 86400000);
+                const txt = 'Periodo ' + factFecha(per.desde) + ' → ' + factFecha(per.hasta);
+                if (dias === 0 || dias === 1) add('ok', txt + ': sigue al anterior');
+                else if (dias > 1) add('warn', txt + ': hueco de ' + (dias - 1) + ' días desde el anterior (hasta el ' + factFecha(ult.PeriodoHasta) + ')');
+                else add('warn', txt + ': se solapa con el anterior (hasta el ' + factFecha(ult.PeriodoHasta) + ')');
+            } else if (per.desde) add('info', 'Periodo ' + factFecha(per.desde) + ' → ' + factFecha(per.hasta));
+            // --- importes ---
+            if (esEnvios) factEvaluarEnvios(add, ultimas, lineasPrev, eur);
+            else factEvaluarConceptos(add, ultimas, lineasUlt, eur);
+            if (!ultimas.length) add('info', 'Primera factura registrada de ' + prov + ': queda como referencia para las siguientes');
+            if (fact.lecturaAproximada) add('warn', 'Leída sin Claude (no hay clave en Ajustes): revisa los importes con calma');
+            fact.checks = checks;
+            const errLineas = fact.lineas.filter(l => l.estado === 'err').reduce((s, l) => s + l.importe, 0);
+            fact.totales = { proveedor: sumaLineas, cliente: 0, proveedorVerif: 0, margen: 0, pct: null, verificables: 0, lineas: n, aPagar: fact.total || (sumaLineas + sumaExtras), sinErrores: Math.round((fact.total - errLineas) * 100) / 100 };
+            const nErr = checks.filter(c => c.nivel === 'err').length, nWarn = checks.filter(c => c.nivel === 'warn').length;
+            fact.resultado = nErr ? { nivel: 'err', texto: '❌ ' + nErr + (nErr === 1 ? ' error: no validar sin corregir' : ' errores: no validar sin corregir') }
+                : nWarn ? { nivel: 'warn', texto: '⚠️ Revisar ' + nWarn + (nWarn === 1 ? ' aviso antes de pagar' : ' avisos antes de pagar') }
+                : { nivel: 'ok', texto: fact.servicio.igual ? '✅ Igual que siempre: se puede pagar' : (ultimas.length ? '✅ Todo cuadra: se puede pagar' : '✅ Todo cuadra: primera factura, queda como referencia') };
+            fact.resumenCorto = nErr ? nErr + (nErr === 1 ? ' error' : ' errores')
+                : nWarn ? (esEnvios && fact.servicio.nRaros ? fact.servicio.nRaros + (fact.servicio.nRaros === 1 ? ' envío fuera de lo normal' : ' envíos fuera de lo normal') + (nWarn > fact.servicio.nRaros ? ' + ' + (nWarn - fact.servicio.nRaros) + ' aviso' + (nWarn - fact.servicio.nRaros === 1 ? '' : 's') : '') : checks.find(c => c.nivel === 'warn').texto)
+                : fact.servicio.igual ? 'igual que ' + (ultimas.length === 1 ? 'la anterior' : 'las ' + ultimas.length + ' últimas') : (ultimas.length ? 'todo cuadra' : 'primera factura: referencia');
+            if (fact.resumenCorto.length > 90) fact.resumenCorto = fact.resumenCorto.slice(0, 88).replace(/\s+\S*$/, '') + '…';   // en la cola cabe una línea; el detalle está en los chips
+        }
+        // servicios mensuales / puntuales: concepto a concepto contra la última factura, y el total contra las últimas
+        function factEvaluarConceptos(add, ultimas, lineasUlt, eur) {
+            const ult = ultimas[0] || null;
+            const totales = ultimas.map(f => factNum(f.Total));
+            const iguales = totales.filter(t => Math.abs(t - fact.total) <= 0.011).length;
+            const variable = totales.length >= 3 && new Set(totales.map(t => t.toFixed(2))).size === totales.length;   // nunca repite importe: proveedor variable (créditos, consumo)
+            fact.servicio.igual = totales.length > 0 && iguales === totales.length;
+            if (!totales.length) { /* primera factura: nada que comparar */ }
+            else if (fact.servicio.igual) add('ok', 'Total ' + eur(fact.total) + ', igual que ' + (totales.length === 1 ? 'la anterior' : 'las ' + totales.length + ' últimas'));
+            else if (variable) {
+                const mn = Math.min.apply(null, totales), mx = Math.max.apply(null, totales);
+                // consumo o créditos: solo se avisa si se sale mucho de lo visto (la mitad / el doble)
+                if (fact.total >= mn * 0.5 && fact.total <= mx * 2) add('info', 'Importe variable: ' + eur(fact.total) + ' (anteriores entre ' + eur(mn) + ' y ' + eur(mx) + ')');
+                else add('warn', 'Total ' + eur(fact.total) + ' muy fuera de lo habitual (anteriores entre ' + eur(mn) + ' y ' + eur(mx) + ')');
+            } else add('warn', 'Total ' + eur(fact.total) + ', distinto de ' + (iguales ? 'parte de ' : '') + 'las anteriores (' + ultimas.slice(0, 3).map(f => factMesCorto(f.FechaFactura) + ' ' + eur(factNum(f.Total))).join(', ') + ')');
+            if (!lineasUlt.length || !fact.lineas.length) return;
+            const usadas = []; let distintos = 0, nuevos = 0;
+            fact.lineas.forEach(l => {
+                const i = lineasUlt.findIndex((h, k) => usadas.indexOf(k) < 0 && factConceptoParecido(l.concepto, h.Concepto));
+                if (i < 0) { nuevos++; l.estado = 'warn'; l.avisos.push('concepto nuevo (no estaba en la ' + ult.NumeroFactura + ')'); return; }
+                usadas.push(i); l.anterior = factNum(lineasUlt[i].ImporteProveedor);
+                if (Math.abs(l.anterior - l.importe) > 0.011) { distintos++; if (variable) l.avisos.push('antes ' + eur(l.anterior)); else { l.estado = 'warn'; l.avisos.push('antes ' + eur(l.anterior) + ' (' + ult.NumeroFactura + ')'); } }
+            });
+            const faltan = lineasUlt.filter((h, k) => usadas.indexOf(k) < 0);
+            const mismos = fact.lineas.length === 1 ? 'Mismo concepto' : 'Mismos ' + fact.lineas.length + ' conceptos';
+            if (!distintos && !nuevos && !faltan.length) add('ok', mismos + (fact.lineas.length === 1 ? ' y mismo importe' : ' y mismos importes') + ' que la última factura (' + ult.NumeroFactura + ')');
+            else if (variable && !nuevos && !faltan.length) add('ok', mismos + ' que la última factura (' + ult.NumeroFactura + '), importe variable');
+            if (distintos && !variable) add('warn', distintos + (distintos === 1 ? ' concepto con importe distinto' : ' conceptos con importe distinto') + ' al de la última factura');
+            if (nuevos) add('warn', nuevos + (nuevos === 1 ? ' concepto nuevo' : ' conceptos nuevos') + ' respecto a la última factura');
+            if (faltan.length) add('info', 'Ya no aparece: ' + faltan.map(h => h.Concepto + ' (' + eur(factNum(h.ImporteProveedor)) + ')').join('; '));
+        }
+        // mensajería: cada envío contra el tope de €, el servicio habitual y los precios ya vistos; los normales se pliegan
+        function factEvaluarEnvios(add, ultimas, lineasPrev, eur) {
+            const max = factEnvioMax();
+            const servEste = {}; fact.lineas.forEach(l => { const s = (l.servicio || '').toUpperCase(); if (s) servEste[s] = (servEste[s] || 0) + 1; });
+            const habitual = Object.keys(servEste).sort((a, b) => servEste[b] - servEste[a])[0] || '';
+            const preciosPrev = {}; lineasPrev.forEach(h => { preciosPrev[factNum(h.ImporteProveedor).toFixed(2)] = true; });
+            const preciosEste = {}; fact.lineas.forEach(l => { const k = l.importe.toFixed(2); preciosEste[k] = (preciosEste[k] || 0) + 1; });
+            fact.lineas.forEach(l => {
+                const s = (l.servicio || '').toUpperCase(), k = l.importe.toFixed(2);
+                if (l.importe >= max) l.avisos.push('más de ' + eur(max));
+                if (s && habitual && s !== habitual) l.avisos.push('servicio ' + s + ' (lo habitual: ' + habitual + ')');
+                if (l.bultos > 1) l.avisos.push(l.bultos + ' bultos');
+                if (l.kg > 1) l.avisos.push(l.kg + ' kg');
+                if (!l.avisos.length && lineasPrev.length && !preciosPrev[k] && preciosEste[k] < 2) l.avisos.push('precio nuevo (no visto en las anteriores)');
+                l.estado = l.avisos.length ? 'warn' : 'ok';
+            });
+            const raros = fact.lineas.filter(l => l.estado !== 'ok'), normales = fact.lineas.filter(l => l.estado === 'ok');
+            fact.servicio.nRaros = raros.length;
+            const porPrecio = {}; normales.forEach(l => { const k = l.importe.toFixed(2); porPrecio[k] = (porPrecio[k] || 0) + 1; });
+            fact.servicio.resumenNormales = Object.keys(porPrecio).sort((a, b) => porPrecio[b] - porPrecio[a] || parseFloat(a) - parseFloat(b)).map(k => porPrecio[k] + ' × ' + factEur(parseFloat(k)).replace(' €', '')).join(' · ');
+            if (normales.length) add('ok', normales.length + (normales.length === 1 ? ' envío' : ' envíos') + (habitual ? ' ' + habitual : '') + ' por debajo de ' + eur(max) + ' (' + fact.servicio.resumenNormales + ')');
+            raros.forEach(l => add('warn', (l.fechaLinea ? factFecha(l.fechaLinea).slice(0, 5) + ' ' : '') + (l.destino || l.destinatario || l.concepto) + ': ' + eur(l.importe) + ' — ' + l.avisos.join(', ')));
+            // recargos generales (seguro, combustible…): los mismos que antes y en la misma proporción
+            const sumaLineas = fact.lineas.reduce((s, l) => s + l.importe, 0);
+            (fact.extras || []).forEach(e => {
+                let visto = null, baseAnt = 0;
+                ultimas.forEach(f => { if (visto) return; const ex = factExtrasDe(f); const m = ex.find(x => factConceptoParecido(x.concepto, e.concepto)); if (m) { visto = m; baseAnt = factNum(f.Base) - ex.reduce((s, x) => s + factNum(x.importe), 0); } });
+                const pctE = sumaLineas ? e.importe / sumaLineas * 100 : 0;
+                if (!ultimas.length) add('info', 'Recargo ' + e.concepto + ': ' + eur(e.importe) + (sumaLineas ? ' (' + pctE.toFixed(1).replace('.', ',') + ' % de los envíos)' : ''));
+                else if (!visto) add('warn', 'Recargo nuevo: ' + e.concepto + ' ' + eur(e.importe) + ' (no estaba en las anteriores)');
+                else {
+                    const pctAnt = baseAnt > 0 ? factNum(visto.importe) / baseAnt * 100 : null;
+                    if (pctAnt != null && sumaLineas && Math.abs(pctAnt - pctE) > 0.5) add('warn', 'Recargo ' + e.concepto + ': ' + pctE.toFixed(1).replace('.', ',') + ' % de los envíos (antes ' + pctAnt.toFixed(1).replace('.', ',') + ' %)');
+                    else add('ok', 'Recargo ' + e.concepto + ' ' + eur(e.importe) + (pctAnt != null ? ' (' + pctE.toFixed(1).replace('.', ',') + ' % de los envíos, como antes)' : ', como en las anteriores'));
+                }
+            });
+            if (ultimas.length) add('info', fact.lineas.length + ' envíos (anteriores: ' + ultimas.slice(0, 3).map(f => factMesCorto(f.FechaFactura) + ' ' + f.NumLineas).join(', ') + ')');
+        }
+        function factPlegarNormales() { if (!fact) return; fact.mostrarNormales = !fact.mostrarNormales; factRender(); }
+        // la tabla de un proveedor de servicios (envíos o conceptos)
+        function factHtmlTablaServicio() {
+            const mon = fact.moneda, eur = v => factImporte(v, mon), s = fact.servicio || {};
+            const color = l => l.estado === 'ok' ? '#15803d' : l.estado === 'warn' ? '#b45309' : '#b91c1c';
+            const icon = l => l.estado === 'ok' ? '✔' : l.estado === 'warn' ? '⚠️' : '❌';
+            let html;
+            if (fact.esEnvios) {
+                const fila = l => '<tr class="' + l.estado + (l.estado === 'ok' ? ' normal' : '') + '"><td>' + (l.fechaLinea ? factFecha(l.fechaLinea).slice(0, 5) : '—') + '</td><td>' + escapeHtml(l.destino || '—') + '</td><td class="w">' + escapeHtml(l.destinatario || l.concepto || '—') + '</td><td>' + escapeHtml(l.servicio || '—') + '</td><td class="r">' + (l.bultos || l.kg ? (l.bultos || '—') + ' / ' + (l.kg ? String(l.kg).replace('.', ',') : '—') : '—') + '</td><td class="r"><b>' + eur(l.importe) + '</b></td><td class="w" style="color:' + color(l) + ';">' + icon(l) + ' ' + escapeHtml(l.avisos.length ? l.avisos.join(' · ') : 'normal') + '</td></tr>';
+                const raros = fact.lineas.filter(l => l.estado !== 'ok'), normales = fact.lineas.filter(l => l.estado === 'ok');
+                html = '<table class="fact-tabla"><thead><tr><th>Fecha</th><th>Destino</th><th class="w">Destinatario</th><th>Serv.</th><th class="r">Bul / kg</th><th class="r">Importe</th><th class="w">Aviso</th></tr></thead><tbody>';
+                html += raros.map(fila).join('');
+                if (normales.length) {
+                    html += '<tr class="plegada" onclick="factPlegarNormales()"><td colspan="7">' + (fact.mostrarNormales ? '▾' : '▸') + ' ' + normales.length + (normales.length === 1 ? ' envío normal' : ' envíos normales') + ' (' + escapeHtml(s.resumenNormales || '') + ') — <u>' + (fact.mostrarNormales ? 'ocultar' : 'mostrar') + '</u></td></tr>';
+                    if (fact.mostrarNormales) html += normales.map(fila).join('');
+                }
+                html += '</tbody><tfoot>';
+                (fact.extras || []).forEach(e => { html += '<tr><td colspan="5" class="w" style="font-weight:normal;">Recargo: ' + escapeHtml(e.concepto) + '</td><td class="r" style="font-weight:normal;">' + eur(e.importe) + '</td><td></td></tr>'; });
+                html += '<tr><td colspan="5" class="w">Total (' + fact.lineas.length + ' envíos' + (fact.extras && fact.extras.length ? ' + recargos' : '') + (fact.iva ? ' + IVA' : '') + ')</td><td class="r">' + eur(fact.total) + '</td><td></td></tr></tfoot></table>';
+            } else {
+                const ult = s.ultimas && s.ultimas[0];
+                html = '<table class="fact-tabla"><thead><tr><th class="w">Concepto</th><th class="r">Cant.</th><th class="r">Importe</th><th class="r">' + (ult ? 'Anterior (' + escapeHtml(ult.NumeroFactura) + ')' : 'Anterior') + '</th><th class="w">Aviso</th></tr></thead><tbody>';
+                fact.lineas.forEach(l => {
+                    html += '<tr class="' + l.estado + '"><td class="w">' + escapeHtml(l.concepto || l.texto || '—') + '</td><td class="r">' + (l.cantidad && l.cantidad !== 1 ? String(l.cantidad).replace('.', ',') : '1') + '</td><td class="r"><b>' + eur(l.importe) + '</b></td><td class="r">' + (l.anterior != null ? eur(l.anterior) : '—') + '</td><td class="w" style="color:' + color(l) + ';">' + icon(l) + ' ' + escapeHtml(l.avisos.length ? l.avisos.join(' · ') : (l.anterior != null ? 'igual' : 'correcto')) + '</td></tr>';
+                });
+                html += '</tbody><tfoot>';
+                (fact.extras || []).forEach(e => { html += '<tr><td class="w" style="font-weight:normal;">Recargo: ' + escapeHtml(e.concepto) + '</td><td></td><td class="r" style="font-weight:normal;">' + eur(e.importe) + '</td><td></td><td></td></tr>'; });
+                if (fact.iva) html += '<tr><td class="w" style="font-weight:normal;">IVA ' + (fact.ivaPct ? String(fact.ivaPct).replace('.', ',') + ' %' : '') + '</td><td></td><td class="r" style="font-weight:normal;">' + eur(fact.iva) + '</td><td></td><td></td></tr>';
+                html += '<tr><td class="w">Total</td><td></td><td class="r">' + eur(fact.total) + '</td><td class="r">' + (ult ? factImporte(factNum(ult.Total), ult.Moneda) : '—') + '</td><td></td></tr></tfoot></table>';
+            }
+            return html;
+        }
+        // pie común: registrada (PDF para Dougs) o botones de validar
+        function factHtmlPie(conEmail) {
+            if (fact.registrada) {
+                return '<div class="fact-registrada">✅ Registrada el ' + factFecha(fact.registrada.fecha) + ' · transferencia ' + factFecha(fact.registrada.transferencia) + '. ' +
+                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Arrástralo a Dougs (o a una carpeta) o haz clic para descargarlo">📎 ' + escapeHtml(fact.registrada.nombrePdf) + '</a> ← arrástralo a Dougs o haz clic para descargarlo' +
+                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local: ' + escapeHtml(fact.registrada.local) + '</span>' : '') + '</div>';
+            }
+            return '<div class="fact-acciones">' +
+                '<label style="font-size:.85rem;color:#475569;">Transferencia el <input type="date" id="factFechaTransf" value="' + (fact.fechaTransferencia || factHoyIso()) + '" onchange="fact.fechaTransferencia = this.value" style="padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:6px;"></label>' +
+                '<button class="btn btn-primary" id="factBtnValidar" style="background:#15803d;" onclick="factValidar()">✅ Validar y registrar</button>' +
+                (conEmail ? '<button class="btn btn-primary" id="factBtnNoValidar" style="background:#b45309;" onclick="factAbrirEmail()">✖ No validar → escribir al proveedor</button>' : '') +
+                '<button class="btn btn-secondary" onclick="factDescartar()">Descartar</button>' +
+                '<span style="font-size:.82rem;color:#64748b;">Validar la anota en la hoja (FacturasProveedor / FacturasLineas) y te deja el PDF para arrastrarlo a Dougs. ' + ib('No se guarda en Drive. ' + (conEmail ? '' : 'Lo "normal" de cada proveedor se aprende de las facturas que vas registrando: la siguiente se compara con estas.')) + '</span></div>';
+        }
+
         // ---------- 5) pintar ----------
         function factRender() {
             const panel = document.getElementById('factPanel'); if (!panel) return;
@@ -14697,9 +15078,22 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const dn = document.getElementById('factDropNombre'); if (dn) dn.innerHTML = '<b>' + escapeHtml(fact.archivo.nombre) + '</b> (' + Math.round(fact.archivo.size / 1024) + ' KB)' + (fact.archivo.esDocx ? ' · convertida a PDF' : '') + (fact.fase === 'lista' ? ' · leída ✔' : '');
             if (fact.fase !== 'lista') { panel.innerHTML = fact.error ? '<div style="color:#991b1b;padding:8px 0;">' + escapeHtml(fact.error) + '</div>' : ''; return; }
             const pf = fact.proveedorFactura, t = fact.totales, chip = c => '<span class="fact-chip ' + c.nivel + '">' + escapeHtml(c.texto) + '</span>';
-            const provSel = '<select onchange="factCambiarProveedor(this.value)" style="display:inline-block;width:auto;max-width:360px;padding:4px 8px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:.85rem;"><option value="">— sin asignar —</option>' +
+            const provSel = '<select onchange="factCambiarProveedor(this.value)" style="display:inline-block;width:auto;max-width:360px;padding:4px 8px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:.85rem;"><option value="">— proveedor de servicios —</option>' +
                 factProveedoresUnicos().map(p => '<option value="' + escapeHtmlAttr(p.nombre) + '"' + (fact.proveedor && fact.proveedor.nombre === p.nombre ? ' selected' : '') + '>' + escapeHtml(p.nombre) + (p.email ? ' · ' + escapeHtml(p.email) : '') + '</option>').join('') + '</select>';
             const resColor = fact.resultado.nivel === 'err' ? '#b91c1c' : fact.resultado.nivel === 'warn' ? '#b45309' : '#15803d';
+            if (fact.tipo === 'servicio') {   // v3.10.92: mensajería, hosting, SEO, software…
+                const s = fact.servicio || {}, mon = fact.moneda, eur = v => factImporte(v, mon), n = fact.lineas.length;
+                let h = '<div class="fact-cab">' +
+                    '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(fact.proveedorNombre || pf.nombre || '(proveedor sin nombre)') + ' <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + (fact.pais ? '· ' + escapeHtml(fact.pais) + ' ' : '') + '· </span>' + provSel + ' ' + ib('No está en la pestaña Traductores, así que no se comprueba contra pedidos sino contra sus facturas anteriores registradas aquí. Si en realidad es un traductor, elígelo en el desplegable.') + '</div>' +
+                    '<div style="color:#475569;margin-top:6px;">Factura <b>' + escapeHtml(fact.numero || '?') + '</b> · emitida el <b>' + factFecha(fact.fecha) + '</b> · ' + n + (fact.esEnvios ? (n === 1 ? ' envío' : ' envíos') : (n === 1 ? ' concepto' : ' conceptos')) + ' · <b>Total ' + eur(fact.total) + '</b> · ' + (fact.ivaPct ? 'IVA ' + String(fact.ivaPct).replace('.', ',') + ' % (' + eur(fact.iva) + ')' : 'sin IVA') + (fact.retencion ? ' · retención ' + eur(fact.retencion) : '') + (fact.periodo && fact.periodo.desde ? ' · periodo ' + factFecha(fact.periodo.desde) + ' → ' + factFecha(fact.periodo.hasta) : '') + (pf.iban ? ' · cuenta …' + escapeHtml(pf.iban.slice(-4)) : '') + '</div></div>' +
+                    '<div style="text-align:right;"><div style="font-size:.78rem;color:#64748b;font-weight:600;">RESULTADO</div><div style="font-size:1.05rem;font-weight:800;color:' + resColor + ';">' + escapeHtml(fact.resultado.texto) + '</div>' +
+                    '<div style="font-size:.85rem;color:#475569;">' + (s.historialTexto ? 'anteriores: ' + escapeHtml(s.historialTexto) : 'sin facturas anteriores registradas') + '</div></div></div>';
+                h += '<div class="fact-chips">' + fact.checks.map(chip).join('') + '</div>';
+                h += factHtmlTablaServicio();
+                h += factHtmlPie(false);
+                panel.innerHTML = h;
+                return;
+            }
             let html = '<div class="fact-cab">' +
                 '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(pf.nombre || '(proveedor sin nombre)') + ' <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + '· en Traductores: </span>' + provSel + '</div>' +
                 '<div style="color:#475569;margin-top:6px;">Factura <b>' + escapeHtml(fact.numero || '?') + '</b> · emitida el <b>' + factFecha(fact.fecha) + '</b> · ' + fact.lineas.length + ' línea' + (fact.lineas.length === 1 ? '' : 's') + ' · <b>Total ' + factEur(fact.total) + '</b> · IVA ' + factEur(fact.iva) + (fact.retencion ? ' · retención ' + factEur(fact.retencion) : '') + (pf.iban ? ' · IBAN ' + escapeHtml(pf.iban.slice(0, 4) + ' **** ' + pf.iban.slice(-4)) : '') + '</div></div>' +
@@ -14716,18 +15110,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                     '<td class="w" style="color:' + (l.estado === 'ok' ? '#15803d' : l.estado === 'warn' ? '#b45309' : '#b91c1c') + ';">' + icon + ' ' + escapeHtml(l.avisos.length ? l.avisos.join(' · ') : 'correcto') + (w.cliente ? ' <span style="color:#94a3b8;font-size:.8rem;">' + escapeHtml(w.cliente) + '</span>' : '') + '</td></tr>';
             });
             html += '</tbody><tfoot><tr><td colspan="3" class="w">Totales (líneas verificables: ' + t.verificables + ' de ' + t.lineas + ')</td><td class="r">' + factEur(t.cliente) + '</td><td class="r">' + factEur(t.proveedor) + '</td><td class="r" style="color:#15803d;">' + factEur(t.margen) + '</td><td class="r" style="color:#15803d;">' + (t.pct != null ? t.pct + ' %' : '—') + '</td><td></td></tr></tfoot></table>';
-            if (fact.registrada) {
-                html += '<div class="fact-registrada">✅ Registrada el ' + factFecha(fact.registrada.fecha) + ' · transferencia ' + factFecha(fact.registrada.transferencia) + '. ' +
-                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Arrástralo a Dougs (o a una carpeta) o haz clic para descargarlo">📎 ' + escapeHtml(fact.registrada.nombrePdf) + '</a> ← arrástralo a Dougs o haz clic para descargarlo' +
-                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local: ' + escapeHtml(fact.registrada.local) + '</span>' : '') + '</div>';
-            } else {
-                html += '<div class="fact-acciones">' +
-                    '<label style="font-size:.85rem;color:#475569;">Transferencia el <input type="date" id="factFechaTransf" value="' + (fact.fechaTransferencia || factHoyIso()) + '" onchange="fact.fechaTransferencia = this.value" style="padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:6px;"></label>' +
-                    '<button class="btn btn-primary" id="factBtnValidar" style="background:#15803d;" onclick="factValidar()">✅ Validar y registrar</button>' +
-                    '<button class="btn btn-primary" id="factBtnNoValidar" style="background:#b45309;" onclick="factAbrirEmail()">✖ No validar → escribir al proveedor</button>' +
-                    '<button class="btn btn-secondary" onclick="factSalir()">Descartar</button>' +
-                    '<span style="font-size:.82rem;color:#64748b;">Validar la anota en la hoja (pestañas FacturasProveedor / FacturasLineas) y te deja el PDF para arrastrarlo a Dougs. No se guarda en Drive.</span></div>';
-            }
+            html += factHtmlPie(true);
             panel.innerHTML = html;
         }
         function factDragPdf(e) {
@@ -14743,11 +15126,17 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const btn = document.getElementById('factBtnValidar'); const btn2 = document.getElementById('factBtnNoValidar');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Registrando…'; } if (btn2) btn2.disabled = true;
             const transf = (document.getElementById('factFechaTransf') || {}).value || fact.fechaTransferencia || factHoyIso();
-            const t = fact.totales, pf = fact.proveedorFactura, prov = fact.proveedor ? fact.proveedor.nombre : pf.nombre;
+            const t = fact.totales, pf = fact.proveedorFactura, esServ = fact.tipo === 'servicio';
+            const prov = esServ ? (fact.proveedorNombre || pf.nombre) : (fact.proveedor ? fact.proveedor.nombre : pf.nombre);
             const factura = { FacturaId: fact.id, Proveedor: prov, NIF: pf.nif, NumeroFactura: fact.numero, FechaFactura: fact.fecha, FechaTransferencia: transf, FechaRegistro: factHoyIso(),
                 Total: fact.total, Base: fact.base || t.proveedor, IVA: fact.iva, Retencion: fact.retencion, Moneda: fact.moneda || 'EUR', IBAN: pf.iban, NumLineas: t.lineas,
-                ImporteCliente: t.cliente, Margen: t.margen, MargenPct: t.pct == null ? '' : t.pct, Avisos: fact.checks.filter(c => c.nivel !== 'ok').map(c => (c.nivel === 'err' ? '❌ ' : '⚠️ ') + c.texto).join(' | ').slice(0, 2000), Archivo: fact.pdf.nombre };
-            const lineas = fact.lineas.filter(l => !l.oculta).map(l => { const w = l.woo || {}; const imp = l.importeTotal != null ? l.importeTotal : l.importe; return {
+                ImporteCliente: esServ ? '' : t.cliente, Margen: esServ ? '' : t.margen, MargenPct: (esServ || t.pct == null) ? '' : t.pct, Avisos: fact.checks.filter(c => c.nivel === 'err' || c.nivel === 'warn').map(c => (c.nivel === 'err' ? '❌ ' : '⚠️ ') + c.texto).join(' | ').slice(0, 2000), Archivo: fact.pdf.nombre,
+                // v3.10.92: proveedores de servicios
+                Tipo: esServ ? 'servicio' : 'traductor', IVAPct: fact.ivaPct || 0, PeriodoDesde: (fact.periodo || {}).desde || '', PeriodoHasta: (fact.periodo || {}).hasta || '', Extras: JSON.stringify(fact.extras || []), Pais: fact.pais || '' };
+            const lineas = esServ
+                ? fact.lineas.map(l => ({ Pedido: '', Presupuesto: '', FechaPedido: '', Concepto: (l.concepto || '').slice(0, 300), ImporteProveedor: l.importe, ImporteCliente: '', Margen: '', MargenPct: '',
+                    Estado: l.estado + (l.avisos.length ? ': ' + l.avisos.join(' · ') : ''), Idiomas: '', FechaLinea: l.fechaLinea || '', Servicio: l.servicio || '', Destino: l.destino || '', Destinatario: l.destinatario || '', Cantidad: l.cantidad || 1, Kg: l.kg || '', Bultos: l.bultos || '' }))
+                : fact.lineas.filter(l => !l.oculta).map(l => { const w = l.woo || {}; const imp = l.importeTotal != null ? l.importeTotal : l.importe; return {
                 Pedido: l.pedido, Presupuesto: l.presupuesto || w.referencia || '', FechaPedido: w.fecha || '', Concepto: (l.concepto || '').slice(0, 300), ImporteProveedor: imp,
                 ImporteCliente: l.cliente == null ? '' : l.cliente, Margen: l.margen == null ? '' : l.margen, MargenPct: l.pct == null ? '' : l.pct, Estado: l.estado + (l.avisos.length ? ': ' + l.avisos.join(' · ') : ''), Idiomas: w.idiomasPresupuesto || w.idiomas || '' }; });
             try {
@@ -14758,7 +15147,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 fact.registrada = { fecha: factHoyIso(), transferencia: transf, nombrePdf: nombrePdf, url: URL.createObjectURL(blob), dataUrl: 'data:application/pdf;base64,' + _bytesToB64(fact.pdf.bytes), local: '' };
                 try { fact.registrada.local = await factGuardarEnLocal(nombrePdf, fact.pdf.bytes); } catch (e) { fact.registrada.local = ''; }
                 if (_factHistorial) { _factHistorial.facturas.push(factura); lineas.forEach(l => _factHistorial.lineas.push(Object.assign({ FacturaId: fact.id, Proveedor: prov, NumeroFactura: fact.numero, FechaFactura: fact.fecha }, l))); }
-                factRender(); factRenderHistorial();
+                factRender(); factRenderCola(); factRenderHistorial();
                 showStatus('✓ Factura ' + fact.numero + ' de ' + prov + ' registrada. Arrastra el PDF a Dougs.', 'success'); setTimeout(hideStatus, 6000);
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerHTML = '✅ Validar y registrar'; } if (btn2) btn2.disabled = false;
