@@ -1013,8 +1013,8 @@
             <div class="card-title">🧾 Facturas de proveedor <span style="margin-left:auto;font-weight:normal;text-transform:none;letter-spacing:0;color:#64748b;font-size:.85rem;">avisar si el margen baja de <input type="number" id="factUmbral" min="0" max="95" value="35" onchange="factSetUmbral(this.value)" style="width:56px;padding:3px 6px;border:1.5px solid #cbd5e1;border-radius:6px;"> % · envío de más de <input type="number" id="factEnvioMax" min="1" step="1" value="15" onchange="factSetEnvioMax(this.value)" style="width:56px;padding:3px 6px;border:1.5px solid #cbd5e1;border-radius:6px;"> € <span class="ib" data-tip="Margen: facturas de traductores (lo que cobra el traductor frente a lo que pagó el cliente). Envío: facturas de mensajería (Nacex…): se marca cualquier envío que cueste más que esto; los demás se pliegan." onclick="ibToggle(event)">i</span></span></div>
             <div class="fact-drop" id="factDrop" onclick="document.getElementById('factFile').click()" ondragover="factDragOver(event)" ondragleave="factDragLeave(event)" ondrop="factDrop(event)">
                 <span class="icono">📄</span>
-                <div><div id="factDropNombre"></div><div style="font-size:0.85rem;"><b style="color:#0f172a;">Arrastra una o varias facturas (PDF o DOCX)</b> o haz clic para elegirlas. <span class="ib" data-tip="Traductores (pestaña Traductores): cada línea se comprueba contra su pedido de WooCommerce y el margen. Otros proveedores (Nacex, hosting, SEO, software…): se comprueba la suma, el IVA y que sea lo mismo que en sus facturas anteriores registradas; en mensajería, los envíos que se salen de lo normal. Un DOCX se convierte a PDF para Dougs." onclick="ibToggle(event)">i</span></div></div>
-                <input type="file" id="factFile" multiple accept=".pdf,.docx,.doc,application/pdf" style="display:none;" onchange="factArchivoElegido(this.files); this.value = '';">
+                <div><div id="factDropNombre"></div><div style="font-size:0.85rem;"><b style="color:#0f172a;">Arrastra una o varias facturas (PDF, DOCX o Excel)</b> o haz clic para elegirlas. <span class="ib" data-tip="Traductores (pestaña Traductores): cada línea se comprueba contra su pedido de WooCommerce y el margen. Otros proveedores (Nacex, hosting, SEO, software…): se comprueba la suma, el IVA y que sea lo mismo que en sus facturas anteriores registradas; en mensajería, los envíos que se salen de lo normal. Un DOCX se convierte a PDF para Dougs." onclick="ibToggle(event)">i</span></div></div>
+                <input type="file" id="factFile" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.xlsm,application/pdf" style="display:none;" onchange="factArchivoElegido(this.files); this.value = '';">
             </div>
             <div id="factEstadoLectura" class="fact-estado" style="display:none;"></div>
             <div id="factCola" class="hidden"></div>
@@ -1946,13 +1946,13 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.93';
+        const HTML_VERSION = '3.10.94';
         const HTML_DATE = '01/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
         // v3.10.57: 3.7.90 = el servidor guarda el recuento antes de responder.
-        const API_MIN_VERSION = '3.7.108';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
+        const API_MIN_VERSION = '3.7.109';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
         const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
         // State
@@ -14440,9 +14440,12 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('over'); }
         function factDragLeave(e) { e.currentTarget.classList.remove('over'); }
         function factDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files; if (f && f.length) factArchivoElegido(f); }
+        // v3.10.94: DOCX y Excel (xls/xlsx/xlsm) se convierten a PDF en Drive antes de leerlos
+        const factEsConvertible = nombre => /\.(docx?|xlsx?|xlsm)$/i.test(nombre || '');
+        const factTipoOrigen = nombre => /\.xls[xm]?$/i.test(nombre || '') ? 'Excel' : 'DOCX';
         function factArchivoElegido(files) {
             const lista = Array.from(files || []).filter(Boolean); if (!lista.length) return;
-            lista.forEach(f => factCola.push({ id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: /\.docx?$/i.test(f.name || '') }, fase: 'espera', lineas: [], checks: [], registrada: null }));
+            lista.forEach(f => factCola.push({ id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: factEsConvertible(f.name) }, fase: 'espera', lineas: [], checks: [], registrada: null }));
             _factAbiertaManual = false;
             factRenderCola();
             factProcesarCola();
@@ -14496,20 +14499,20 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         }
         async function procesarFactura(it, pos) {
             if (it && !it.archivo && typeof it.arrayBuffer === 'function') {   // compat: un File suelto (llamadas antiguas)
-                const f = it; it = { id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: /\.docx?$/i.test(f.name || '') }, fase: 'espera', lineas: [], checks: [], registrada: null };
+                const f = it; it = { id: 'fact-' + Date.now() + '-' + (++_factSeq), file: f, archivo: { nombre: f.name || 'factura', size: f.size, esDocx: factEsConvertible(f.name) }, fase: 'espera', lineas: [], checks: [], registrada: null };
                 factCola.push(it); _factAbiertaManual = false;
             }
             const file = it.file, nombre = it.archivo.nombre, esDocx = it.archivo.esDocx;
             pos = pos || '';
             it.fase = 'leyendo'; factRenderCola();
-            if (!esDocx && !/\.pdf$/i.test(nombre) && file.type !== 'application/pdf') throw new Error('Solo PDF o DOCX (' + nombre + ')');
-            factEstado((esDocx ? 'Convirtiendo ' + nombre + ' a PDF (Drive)' : 'Leyendo ' + nombre) + pos + '…', 'cargando');
+            if (!esDocx && !/\.pdf$/i.test(nombre) && file.type !== 'application/pdf') throw new Error('Solo PDF, DOCX o Excel (' + nombre + ')');
+            factEstado((esDocx ? 'Convirtiendo ' + nombre + ' (' + factTipoOrigen(nombre) + ') a PDF en Drive' : 'Leyendo ' + nombre) + pos + '…', 'cargando');
             const bytesOrig = new Uint8Array(await file.arrayBuffer());
             let pdfBytes = bytesOrig, pdfNombre = nombre;
             if (esDocx) {
                 const r = await apiPost({ action: 'convertirDocxAPdf', nombre: nombre, contenido: _bytesToB64(bytesOrig) }, { retry: false, timeoutMs: 120000 });
-                if (!r || !r.success || !r.contenido) throw new Error('No se pudo convertir el DOCX a PDF: ' + ((r && r.error) || 'sin respuesta'));
-                pdfBytes = _b64ToBytes(r.contenido); pdfNombre = r.nombre || nombre.replace(/\.docx?$/i, '.pdf');
+                if (!r || !r.success || !r.contenido) throw new Error('No se pudo convertir el ' + factTipoOrigen(nombre) + ' a PDF: ' + ((r && r.error) || 'sin respuesta'));
+                pdfBytes = _b64ToBytes(r.contenido); pdfNombre = r.nombre || nombre.replace(/\.(docx?|xlsx?|xlsm)$/i, '.pdf');
             }
             it.pdf = { nombre: pdfNombre, bytes: pdfBytes };
             factEstado('Extrayendo el texto de ' + pdfNombre + pos + '…', 'cargando');
@@ -15069,8 +15072,9 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factHtmlPie(conEmail) {
             if (fact.registrada) {
                 return '<div class="fact-registrada">✅ Registrada el ' + factFecha(fact.registrada.fecha) + ' · transferencia ' + factFecha(fact.registrada.transferencia) + '. ' +
-                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Arrástralo a Dougs (o a una carpeta) o haz clic para descargarlo">📎 ' + escapeHtml(fact.registrada.nombrePdf) + '</a> ← arrástralo a Dougs o haz clic para descargarlo' +
-                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local: ' + escapeHtml(fact.registrada.local) + '</span>' : '') + '</div>';
+                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Haz clic para descargarlo; también puedes arrastrarlo a una carpeta">📎 ' + escapeHtml(fact.registrada.nombrePdf) + '</a> ← haz clic para descargarlo y arrástralo a Dougs desde la burbuja de descargas de Chrome ' +
+                    ib('Soltar el enlace directamente en Dougs no siempre funciona: Chrome solo "materializa" el archivo cuando lo sueltas en Windows (una carpeta, el escritorio); muchas páginas no reciben nada. Lo seguro: clic (se guarda en Descargas) y arrastrar el archivo desde la burbuja de descargas de Chrome (flecha arriba a la derecha) o desde la carpeta hasta Dougs.') +
+                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local <b>' + escapeHtml(fact.registrada.local) + '</b>: desde ahí se puede arrastrar a Dougs.</span>' : '') + '</div>';
             }
             return '<div class="fact-acciones">' +
                 '<label style="font-size:.85rem;color:#475569;">Transferencia el <input type="date" id="factFechaTransf" value="' + (fact.fechaTransferencia || factHoyIso()) + '" onchange="fact.fechaTransferencia = this.value" style="padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:6px;"></label>' +
@@ -15085,7 +15089,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const panel = document.getElementById('factPanel'); if (!panel) return;
             if (!fact) { panel.classList.add('hidden'); panel.innerHTML = ''; const d = document.getElementById('factDropNombre'); if (d) d.textContent = ''; return; }
             panel.classList.remove('hidden');
-            const dn = document.getElementById('factDropNombre'); if (dn) dn.innerHTML = '<b>' + escapeHtml(fact.archivo.nombre) + '</b> (' + Math.round(fact.archivo.size / 1024) + ' KB)' + (fact.archivo.esDocx ? ' · convertida a PDF' : '') + (fact.fase === 'lista' ? ' · leída ✔' : '');
+            const dn = document.getElementById('factDropNombre'); if (dn) dn.innerHTML = '<b>' + escapeHtml(fact.archivo.nombre) + '</b> (' + Math.round(fact.archivo.size / 1024) + ' KB)' + (fact.archivo.esDocx ? ' · ' + factTipoOrigen(fact.archivo.nombre) + ' convertido a PDF' : '') + (fact.fase === 'lista' ? ' · leída ✔' : '');
             if (fact.fase !== 'lista') { panel.innerHTML = fact.error ? '<div style="color:#991b1b;padding:8px 0;">' + escapeHtml(fact.error) + '</div>' : ''; return; }
             const pf = fact.proveedorFactura, t = fact.totales, chip = c => '<span class="fact-chip ' + c.nivel + '">' + escapeHtml(c.texto) + '</span>';
             const provSel = '<select onchange="factCambiarProveedor(this.value)" style="display:inline-block;width:auto;max-width:360px;padding:4px 8px;border:1.5px solid #cbd5e1;border-radius:6px;font-size:.85rem;"><option value="">— proveedor de servicios —</option>' +
@@ -15124,8 +15128,12 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             panel.innerHTML = html;
         }
         function factDragPdf(e) {
-            // Chrome: arrastrar el enlace a una carpeta o al navegador crea el archivo (DownloadURL)
-            try { if (fact && fact.registrada) e.dataTransfer.setData('DownloadURL', 'application/pdf:' + fact.registrada.nombrePdf + ':' + (fact.registrada.dataUrl || fact.registrada.url)); } catch (err) {}
+            if (!fact || !fact.registrada) return;
+            // Chrome: arrastrar el enlace a una carpeta del Explorador crea el archivo (DownloadURL)
+            try { e.dataTransfer.setData('DownloadURL', 'application/pdf:' + fact.registrada.nombrePdf + ':' + (fact.registrada.dataUrl || fact.registrada.url)); } catch (err) {}
+            // v3.10.94: y el archivo en sí, por si el destino es otra página (Dougs) que lea dataTransfer.files
+            try { e.dataTransfer.items.add(new File([fact.pdf.bytes], fact.registrada.nombrePdf, { type: 'application/pdf' })); } catch (err) {}
+            try { e.dataTransfer.effectAllowed = 'copy'; } catch (err) {}
         }
 
         // ---------- 6) validar y registrar ----------
