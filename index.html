@@ -1946,8 +1946,8 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.94';
-        const HTML_DATE = '01/12/2026';
+        const HTML_VERSION = '3.10.95';
+        const HTML_DATE = '02/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -14241,16 +14241,55 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const hay = (parseInt(budgetData && budgetData.wordCount) || 0) > 0;
             el.classList.toggle('checked', hay);
         }
+        // v3.10.95: páginas para el mensaje al proveedor. Caso real 1202-02-M (02/12/2026):
+        // decía "Extensión: 55 páginas" con filtros ⚙ que dejaban 28 a traducir. El inventario
+        // de archivos no estaba cargado en ese momento (archivos de Drive aún sin listar) y se
+        // caía a budgetData.pageCount, el total. Ahora: con inventario, lo de siempre; sin él,
+        // se calcula con los ajustes ⚙ guardados; y el texto distingue "a traducir" de "total".
+        function paginasParaProveedor() {
+            let inv = null;
+            try { inv = (typeof calcularPaginasATraducir === 'function') ? calcularPaginasATraducir() : null; } catch (e) { inv = null; }
+            let total = 0;
+            try { total = (typeof paginasTotalesDelPresupuesto === 'function') ? (parseInt(paginasTotalesDelPresupuesto(), 10) || 0) : 0; } catch (e) { total = 0; }
+            if (!total) total = (inv && inv.total) || parseInt(budgetData.pageCount) || 0;
+            if (inv && inv.inventario && inv.inventario.length) {
+                return { total: total, aTraducir: inv.hayFiltros ? inv.aTraducir : total, hayFiltros: inv.hayFiltros, conocido: true };
+            }
+            // sin inventario: filtros ⚙ guardados en la ficha
+            const fs = budgetData.fileSettings || {};
+            let hayFiltros = false, quitadas = 0, sinFisicas = false;
+            Object.keys(fs).forEach(n => {
+                const set = parsePageRangeFront(String((fs[n] || {}).pagesFilter || '').trim());
+                if (!set) return;
+                hayFiltros = true;
+                const fisicas = paginasDeArchivo(n, 0, 0) || 0;
+                const nums = Object.keys(set).map(Number);
+                if (fisicas > 0) quitadas += fisicas - nums.filter(x => x <= fisicas).length; else sinFisicas = true;
+            });
+            if (!hayFiltros) return { total: total, aTraducir: total, hayFiltros: false, conocido: true };
+            return { total: total, aTraducir: sinFisicas ? 0 : Math.max(0, total - quitadas), hayFiltros: true, conocido: !sinFisicas };
+        }
+        // "28 páginas a traducir (de 55)" / "55 páginas" / "55 páginas en total; solo las indicadas…"
+        function textoExtensionProveedor(p) {
+            const pagTxt = n => n === 1 ? '1 página' : n + ' páginas';
+            if (!p || !p.total) return '';
+            if (!p.hayFiltros) return pagTxt(p.total);
+            if (p.conocido && p.aTraducir > 0 && p.aTraducir < p.total) return pagTxt(p.aTraducir) + ' a traducir (de ' + p.total + ' en total; ver instrucciones por documento)';
+            if (p.conocido && p.aTraducir >= p.total) return pagTxt(p.total);
+            return pagTxt(p.total) + ' en total; solo se traducen las indicadas en las instrucciones por documento';
+        }
         // Líneas del bloque DETALLES: volumen total y, con varios archivos, el detalle
         function lineasVolumenProveedor(includeWords) {
             const out = [];
             const palabras = parseInt(budgetData.wordCount) || 0;
             let inv = null;
             try { inv = (typeof calcularPaginasATraducir === 'function') ? calcularPaginasATraducir() : null; } catch (e) { inv = null; }
-            const paginas = inv ? (inv.hayFiltros ? inv.aTraducir : inv.total) : (parseInt(budgetData.pageCount) || 0);
+            const pp = paginasParaProveedor();
+            const paginas = pp.hayFiltros && pp.conocido ? pp.aTraducir : pp.total;
             const pagTxt = n => n === 1 ? '1 página' : n + ' páginas';
             if (includeWords && palabras > 0) {
-                out.push(`* Volumen: ${palabras === 1 ? '1 palabra' : palabras.toLocaleString('es-ES') + ' palabras'}${paginas > 0 ? ' (' + pagTxt(paginas) + ')' : ''}`);
+                const extPal = pp.total ? ' (' + (pp.hayFiltros && pp.conocido && pp.aTraducir < pp.total ? pagTxt(pp.aTraducir) + ' a traducir de ' + pp.total : pagTxt(paginas)) + ')' : '';
+                out.push(`* Volumen: ${palabras === 1 ? '1 palabra' : palabras.toLocaleString('es-ES') + ' palabras'}${extPal}`);
                 const porArchivo = {};
                 (budgetData.fileAnalysis || []).forEach(a => { const n = a && (a.fileName || a.name); if (n) porArchivo[n] = a; });
                 const archivos = inv && inv.inventario ? inv.inventario : Object.keys(porArchivo).map(n => ({ nombre: n, paginas: porArchivo[n].pages || 0, aTraducir: porArchivo[n].pages || 0, filtro: '' }));
@@ -14263,8 +14302,8 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                         out.push(`   - ${f.nombre}: ${w == null ? 'sin recuento' : (w === 1 ? '1 palabra' : w.toLocaleString('es-ES') + ' palabras')}${pags ? ' (' + pags + ')' : ''}`);
                     });
                 }
-            } else if (paginas > 0) {
-                out.push(`* Extensión: ${pagTxt(paginas)}`);
+            } else if (pp.total > 0) {
+                out.push(`* Extensión: ${textoExtensionProveedor(pp)}`);
             }
             return out;
         }
@@ -14616,20 +14655,48 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             let ultimo = null;
             for (let intento = 1; intento <= 3; intento++) {
                 if (intento > 1) await new Promise(r => setTimeout(r, 1500 * intento));
+                // v3.10.95: a la segunda, se le insiste en que conteste SOLO con el JSON
+                if (intento === 2) content[content.length - 1].text += '\n\nIMPORTANTE: responde únicamente con el objeto JSON, empezando por { y terminando por }, sin ninguna explicación antes ni después.';
                 const resp = await fetchClaude(key, body);
                 const txt = await resp.text();
                 if (resp.status === 401 || resp.status === 403) throw new Error('Claude rechaza la clave configurada en Ajustes (HTTP ' + resp.status + ')');
                 if (resp.status !== 200) { ultimo = mensajeErrorClaude(resp.status, txt); continue; }
                 try {
                     const j = JSON.parse(txt);
-                    const raw = (j.content && j.content[0] && j.content[0].text) ? j.content[0].text.trim() : '';
-                    let parsed = null;
-                    try { parsed = JSON.parse(raw); } catch (e) { const m = raw.match(/\{[\s\S]*\}/); if (m) parsed = JSON.parse(m[0]); }
+                    // v3.10.95: todos los bloques de texto (no solo el primero), sin vallas ```, y el
+                    // primer objeto { … } equilibrado aunque venga rodeado de explicaciones
+                    const raw = (j.content || []).filter(c => c && c.type === 'text' && c.text).map(c => c.text).join('\n').trim();
+                    const parsed = factJsonDeRespuesta(raw);
                     if (parsed && Array.isArray(parsed.lineas)) return parsed;
-                    ultimo = 'respuesta sin JSON';
+                    if (j.stop_reason === 'max_tokens') { ultimo = 'respuesta cortada por longitud (max_tokens)'; continue; }
+                    console.warn('Claude (factura) contestó sin JSON válido:', raw);
+                    const muestra = raw.replace(/\s+/g, ' ').slice(0, 160);
+                    ultimo = parsed ? 'el JSON no trae "lineas"' : 'respuesta sin JSON' + (muestra ? ': «' + muestra + (raw.length > 160 ? '…' : '') + '»' : ' (vacía)');
                 } catch (e) { ultimo = e.message; }
             }
             throw new Error('Claude no ha podido interpretar la factura (' + ultimo + ')');
+        }
+        // El objeto JSON de una respuesta de Claude: tal cual, dentro de ```json … ```, o el primer
+        // { … } equilibrado (ignorando llaves dentro de cadenas) entre texto. null si no hay.
+        function factJsonDeRespuesta(raw) {
+            raw = String(raw || '').trim();
+            if (!raw) return null;
+            try { return JSON.parse(raw); } catch (e) {}
+            const valla = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+            if (valla) { try { return JSON.parse(valla[1].trim()); } catch (e) {} }
+            let ini = raw.indexOf('{');
+            while (ini >= 0) {
+                let prof = 0, enCadena = false, esc = false;
+                for (let i = ini; i < raw.length; i++) {
+                    const ch = raw[i];
+                    if (enCadena) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') enCadena = false; continue; }
+                    if (ch === '"') enCadena = true;
+                    else if (ch === '{') prof++;
+                    else if (ch === '}') { prof--; if (prof === 0) { try { return JSON.parse(raw.slice(ini, i + 1)); } catch (e) { break; } } }
+                }
+                ini = raw.indexOf('{', ini + 1);
+            }
+            return null;
         }
         function factExtraerConRegex(texto) {
             const lineas = [];
