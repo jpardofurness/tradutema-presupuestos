@@ -869,7 +869,7 @@
 
         <!-- CONFIG (initially visible if no API) · v3.7.84: renombrado a Ajustes -->
         <div class="config-section" id="configSection">
-            <div class="config-label">⚙️ Ajustes</div>
+            <div class="config-label" style="display:flex;align-items:center;">⚙️ Ajustes <button type="button" id="configCerrar" onclick="hideConfig()" title="Cerrar sin guardar (Esc)" style="margin-left:auto;border:none;background:#e2e8f0;color:#334155;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:.85rem;text-transform:none;letter-spacing:0;">✕ Cerrar</button></div>
 
             <label for="apiUrl" style="display:block; font-size:0.82rem; color:#475569; margin-bottom:4px;">
                 URL del API (Apps Script)
@@ -919,7 +919,7 @@
                 <span id="navCountKeyStatus"></span>
             </div>
 
-            <button class="btn btn-secondary" onclick="saveConfig()" style="margin-top: 10px; width: 100%;">💾 Guardar</button>
+            <div style="display:flex;gap:10px;margin-top:10px;"><button class="btn btn-secondary" onclick="saveConfig()" style="flex:1;">💾 Guardar</button><button type="button" class="btn btn-secondary" onclick="hideConfig()" style="flex:0 0 auto;">Cerrar sin guardar</button></div>
         </div>
 
         <!-- HOME SCREEN -->
@@ -1017,6 +1017,7 @@
                 <input type="file" id="factFile" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.xlsm,application/pdf" style="display:none;" onchange="factArchivoElegido(this.files); this.value = '';">
             </div>
             <div id="factEstadoLectura" class="fact-estado" style="display:none;"></div>
+            <div id="factNueva" class="hidden" style="margin-top:8px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-secondary" onclick="factLimpiar()" style="font-size:.82rem;padding:5px 12px;">🔄 Quitar y empezar de nuevo</button></div>
             <div id="factCola" class="hidden"></div>
             <div id="factPanel" class="hidden"></div>
             <div style="margin-top:22px;border-top:1px solid var(--border-color);padding-top:14px;">
@@ -1457,8 +1458,7 @@
             
             <!-- Notas internas / instrucciones para el análisis -->
             <div class="form-group" style="margin-top: 16px;">
-                <label>📝 Notas e instrucciones <span class="ib" data-tip="Se aplican al análisis: si pides &quot;solo página 1&quot;, la extracción y el recuento se restringen a esa página. También aparecen en el listado de presupuestos.
-Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sellos» · «El documento está en X idioma» · «Revisar formato»." onclick="ibToggle(event)">i</span></label>
+                <label>📝 Notas internas <span class="ib" data-tip="Solo para ti: no se copian a ningún mensaje (ni al cliente ni a los proveedores). Sí guían el análisis y el recuento de Claude: «solo el cuerpo del documento, sin sellos», «el documento está en X idioma»… Lo que haya que decir a los traductores va en «Notas para proveedores», en el paso 3." onclick="ibToggle(event)">i</span></label>
                 <textarea id="internalComments" style="min-height: 52px;" oninput="onNotasChange()"></textarea>
             </div>
             
@@ -1559,26 +1559,9 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                 📎 Se envía: documentos · <b>_RECUENTO.xlsx</b> · extracciones .txt (si existen) <span class="ib right" data-tip="El _RECUENTO.xlsx lleva archivos y páginas, y las palabras si hay recuento. El email indica nº de archivos, páginas y, si las hay, palabras." onclick="ibToggle(event)">i</span>
             </div>
             
-            <div class="checkbox-row">
-                <div class="custom-checkbox" id="includeProposedRate" onclick="toggleCheckbox('includeProposedRate'); toggleProposedRateFields()"></div>
-                <span class="checkbox-label">Incluir Proposición Tarifa</span>
-            </div>
-            
-            <div class="proposed-rate-fields hidden" id="proposedRateFields">
-                <div class="tariff-editor">
-                    <label>Tarifa:</label>
-                    <input type="number" id="proposedTariff" step="0.01" min="0" onchange="updateProposedTotal()">
-                    <span class="tariff-unit">€/palabra</span>
-                </div>
-                <div class="tariff-editor" style="margin-top: 8px;">
-                    <label>Total:</label>
-                    <input type="number" id="proposedTotal" step="0.01" min="0">
-                    <span class="tariff-unit">€</span>
-                </div>
-            </div>
-            
             <div class="form-group">
-                <label>💬 Comentarios para proveedores <span class="ib" data-tip="Se incluyen en el mensaje a los traductores: detalles sobre el documento, formato de entrega, etc." onclick="ibToggle(event)">i</span></label>
+                <label style="display:flex;align-items:center;gap:8px;">💬 Notas para proveedores <span class="ib" data-tip="Van en el mensaje a los traductores (bloque COMENTARIOS): detalles del documento, formato de entrega… Las instrucciones por documento (⚙ en el paso 2) se añaden solas al final. Las notas internas del paso 1 no se copian aquí salvo que pulses 📋." onclick="ibToggle(event)">i</span>
+                    <button type="button" id="btnCopiarNotasInternas" class="btn btn-secondary" onclick="copiarNotasInternasAProveedores()" style="margin-left:auto;font-size:.78rem;padding:4px 10px;">📋 Copiar las notas internas</button></label>
                 <textarea id="providerComments" oninput="onComentariosProveedorChange()" style="min-height:48px;"></textarea>
             </div>
             
@@ -1946,8 +1929,8 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.95';
-        const HTML_DATE = '02/12/2026';
+        const HTML_VERSION = '3.10.98';
+        const HTML_DATE = '03/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -2130,6 +2113,9 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             loadData();
         }
 
+        // v3.10.96: Ajustes solo se cerraba con "Guardar" (abajo del todo)
+        function hideConfig() { document.getElementById('configSection').style.display = 'none'; }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = document.getElementById('configSection'); if (c && c.style.display === 'block') hideConfig(); } });
         function showConfig() {
             document.getElementById('configSection').style.display = 'block';
             document.getElementById('apiUrl').value = apiUrl;
@@ -2842,19 +2828,11 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             if (deadlineTime) deadlineTime.value = '18:00';
             // Checkboxes custom y campos de tarifa propuesta
             const includeWordCount = document.getElementById('includeWordCount');
-            const includeProposedRate = document.getElementById('includeProposedRate');
-            const proposedRateFields = document.getElementById('proposedRateFields');
-            const proposedTariff = document.getElementById('proposedTariff');
-            const proposedTotal = document.getElementById('proposedTotal');
             if (includeWordCount) includeWordCount.classList.remove('checked');
             _casillaRecuentoManual = false;   // v3.10.67
             ['enviarExtracciones', 'enviarRecuento'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('checked'); });   // v3.10.71: por defecto, sí
             _casillasAdjuntosManual = false; _casillasAdjuntosEstado = null;   // v3.10.75
             if (typeof actualizarCasillasAdjuntos === 'function') actualizarCasillasAdjuntos();
-            if (includeProposedRate) includeProposedRate.classList.remove('checked');
-            if (proposedRateFields) proposedRateFields.classList.add('hidden');
-            if (proposedTariff) proposedTariff.value = '';
-            if (proposedTotal) proposedTotal.value = '';
             // Mensaje editado en el modal de preview a proveedor
             const providerMessageEdit = document.getElementById('providerMessageEdit');
             if (providerMessageEdit) providerMessageEdit.value = '';
@@ -6685,12 +6663,7 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                 if (typeof refreshStep4ContinueHint === 'function') refreshStep4ContinueHint();   // v3.10.50
                 if (typeof proponerCasillaRecuento === 'function') proponerCasillaRecuento();   // v3.10.67
                 
-                // Pre-rellenar comentarios de proveedor con notas internas si está vacío
-                const providerCommentsField = document.getElementById('providerComments');
-                if (providerCommentsField && !providerCommentsField.value && budgetData.internalComments) {
-                    providerCommentsField.value = budgetData.internalComments;
-                    budgetData.providerComments = budgetData.internalComments;
-                }
+                // v3.10.97: las notas internas ya NO se copian solas a los proveedores (botón 📋 en el paso 3)
                 // v3.10.33: la tabla vive en renderWordCountSummary() para poder
                 // repintarla cuando termine un análisis en segundo plano.
                 renderWordCountSummary();
@@ -7345,7 +7318,7 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                 const r = calcularPaginasATraducir();
                 if (!r) return;
                 const bloque = _construirBloqueAuto(r.inventario);
-                ['internalComments', 'providerComments'].forEach(id => {
+                ['providerComments'].forEach(id => {   // v3.10.97: las notas internas son solo tuyas
                     const el = document.getElementById(id);
                     if (!el) return;
                     const nuevo = _fusionar(el.value, bloque);
@@ -9757,24 +9730,33 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             refreshWordCountSummary();
             hideStatus();
             const id = budgetData.id;
+            const enBlanco = res.paginasEnBlanco || 0;   // v3.10.98
+            const pagsTxt = `${totalPages} páginas` + (enBlanco ? ` (${enBlanco} en blanco)` : '');
             if (failedCount > 0) {
                 const okPages = totalPages - failedCount;
                 const msg = `⚠️ ${id} · Análisis parcial: ${okPages}/${totalPages} páginas procesadas (${failedCount} fallaron) · ${res.totalWords} palabras. ` +
                     `Falló: ${resumenFallos(res.failedPages)}. Reanaliza desde el paso 2; si sigue igual, escribe el recuento a mano en ⚙ del archivo.`;
                 showBgBanner('warning', msg, false);
                 showGlobalAnalysisBanner('warning', msg);
+            } else if (budgetData.wordCount === 0 && totalPages > 0) {
+                // v3.10.98: decir qué ha pasado, no solo "verifica el idioma"
+                const sinOrigen = res.paginasOtroIdioma || 0;
+                let msg = `❌ ${id} · 0 palabras en ${pagsTxt}`;
+                if (enBlanco >= totalPages) msg += `: todas las páginas están en blanco.`;
+                else {
+                    msg += sinOrigen ? `: en ${sinOrigen} página(s) Claude no ha encontrado texto en ${budgetData.sourceLang}` + (_otros ? ` (hay aprox. ${_otros.texto})` : '') + '.' : '.';
+                    msg += ` Comprueba el idioma origen y la legibilidad del escaneado; el panel Proceso tiene el detalle por página.`;
+                }
+                showBgBanner('error', msg, false);
+                showGlobalAnalysisBanner('error', msg);
             } else if (_otros) {
                 const pg = res.paginasOtroIdioma ? ` (${res.paginasOtroIdioma} de ${totalPages} páginas no aportan palabras al recuento)` : '';
-                const msg = `✓ ${id} · ${budgetData.wordCount} palabras en ${budgetData.sourceLang} · ${totalPages} páginas. ` +
+                const msg = `✓ ${id} · ${budgetData.wordCount} palabras en ${budgetData.sourceLang} · ${pagsTxt}. ` +
                             `Además hay aprox. ${_otros.texto}, que NO se contabilizan${pg}.`;
                 showBgBanner('info', msg, false);
                 showGlobalAnalysisBanner('info', msg);
-            } else if (budgetData.wordCount === 0 && totalPages > 0) {
-                const msg = `❌ ${id} · 0 palabras en ${totalPages} página(s). Verifica el idioma origen (¿es correcto?) y reanaliza.`;
-                showBgBanner('error', msg, false);
-                showGlobalAnalysisBanner('error', msg);
             } else {
-                const msg = (opts.prefijo || '✓ ') + `${id} · ${budgetData.wordCount} palabras · ${totalPages} páginas` +
+                const msg = (opts.prefijo || '✓ ') + `${id} · ${budgetData.wordCount} palabras · ${pagsTxt}` +
                     (opts.metodo ? ` · ${countMethodLabel(budgetData.countMethodUsed || countMethod(), budgetData.sourceLang)}` : '');
                 showBgBanner('success', msg, false);
                 showGlobalAnalysisBanner('success', msg);
@@ -10200,6 +10182,7 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                         analysis: claudeResult.analysis || [], totalWords: claudeResult.totalWords || 0,
                         totalPages: claudeResult.totalPages || totalPages, failedPages: claudeResult.failedPages || [],
                         otrosIdiomas: claudeResult.otrosIdiomas || null, paginasOtroIdioma: claudeResult.paginasOtroIdioma,
+                        paginasEnBlanco: claudeResult.paginasEnBlanco || 0, preparacion: claudeResult.preparacion || null,   // v3.10.98
                         countMethodUsed: claudeResult.countMethodUsed || 'claude', fileSettings: initialFileSettings
                     };
                     // ----- guardar -----
@@ -10307,6 +10290,9 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
         const MODELOS_CLAUDE = ['claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001'];
         const NAV_COUNT = {
             model: MODELOS_CLAUDE[0],   // el mismo que CLAUDE_MODEL en Apps Script
+            modelTexto: 'claude-haiku-4-5-20251001',        // v3.10.98: páginas con capa de texto (solo filtra idioma)
+            modelOrientacion: 'claude-haiku-4-5-20251001',  // v3.10.98: miniaturas → grados a girar
+            maxPixels: 1190000,     // v3.10.98: Claude también reduce a ~1,19 Mpx (1092×1092, 951×1268…): se manda ya así
             maxTokens: 8000,
             maxRetries: 3,          // 1 intento + 3 reintentos (como callClaudeBatch)
             longSidePx: 1568,       // Claude reduce a 1568 px el lado largo: mandar más no mejora nada
@@ -10325,9 +10311,12 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
         // (HTTP 404 not_found_error), prueba el siguiente de MODELOS_CLAUDE con el mismo
         // cuerpo y deja ese como modelo de la sesión. El resto de códigos se devuelven tal cual.
         async function fetchClaude(key, body, signal) {
-            const idx0 = Math.max(0, MODELOS_CLAUDE.indexOf(body.model || NAV_COUNT.model));
-            for (let i = idx0; i < MODELOS_CLAUDE.length; i++) {
-                body.model = MODELOS_CLAUDE[i];
+            // v3.10.98: primero el modelo pedido (p. ej. Haiku para orientación o texto de capa); si no
+            // existe, el resto de la lista. NAV_COUNT.model solo cambia cuando era el pedido y ha fallado.
+            const pedido = body.model || NAV_COUNT.model;
+            const candidatos = [pedido].concat(MODELOS_CLAUDE.filter(m => m !== pedido));
+            for (let i = 0; i < candidatos.length; i++) {
+                body.model = candidatos[i];
                 let resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
                 // v3.10.93: si el modelo rechaza un parámetro de muestreo (HTTP 400 "`temperature` is deprecated
                 // for this model"), se quita y se repite la misma petición
@@ -10339,13 +10328,13 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                         resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: cabecerasClaude(key), body: JSON.stringify(body), signal: signal });
                     }
                 }
-                if (resp.status !== 404 || i === MODELOS_CLAUDE.length - 1) {
-                    if (resp.ok && NAV_COUNT.model !== body.model) { NAV_COUNT.model = body.model; console.warn('Claude: modelo cambiado a ' + body.model); }
+                if (resp.status !== 404 || i === candidatos.length - 1) {
+                    if (resp.ok && i > 0 && pedido === NAV_COUNT.model) { NAV_COUNT.model = body.model; console.warn('Claude: modelo cambiado a ' + body.model); }
                     return resp;
                 }
                 let t = ''; try { t = await resp.clone().text(); } catch (e) {}
                 if (!/not_found|model/i.test(t)) return resp;   // un 404 que no es "modelo no encontrado"
-                console.warn('Claude: el modelo ' + body.model + ' ya no existe (' + t.slice(0, 120) + '); probando ' + MODELOS_CLAUDE[i + 1]);
+                console.warn('Claude: el modelo ' + body.model + ' ya no existe (' + t.slice(0, 120) + '); probando ' + candidatos[i + 1]);
             }
         }
         // Mensaje legible de una respuesta de error de la API (para no enseñar solo "HTTP 404")
@@ -10429,11 +10418,354 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
             return _canvasAJpegB64(canvas);
         }
 
-        // ---------- 1. páginas: PDF → JPEG por página (pdf.js); imágenes tal cual ----------
+        // ---------- 1. páginas: análisis + imágenes por página (pdf.js); imágenes tal cual ----------
+        // v3.10.98 · Recuento v2, fase 1. Cada página se ANALIZA antes de mandarla a Claude:
+        //  · en blanco (reversos del escáner): 0 palabras, sin llamar a Claude
+        //  · girada (escaneo apaisado guardado con /Rotate, dúplex boca abajo): se endereza.
+        //    Haiku mira una miniatura (lotes de 4); si falla, heurística (líneas de texto por
+        //    componentes conexas + suavizado RLSA; asimetría ascendentes/descendentes para 0/180)
+        //  · letra pequeña (tablas, expedientes, letra menuda): la página va en DOS MITADES (o
+        //    cuatro cuartos) cortadas por un hueco sin tinta, para que Claude la vea con más
+        //    resolución (reduce toda imagen a ~1,15 Mpx y 1568 px de lado)
+        //  · PDF editable de verdad (texto y sin imagen de escaneado): se manda el TEXTO, no
+        //    la imagen (más rápido, más exacto, más barato); Claude solo filtra el idioma
+        //  · PDF con contraseña: se pide una vez por archivo
+        // Caso real 1203-02-W (03/12/2026): escaneado apaisado con /Rotate 270 y 5 reversos en
+        // blanco → 10 páginas de lado a Claude → "0 palabras".
+        const PREP = {
+            blancoMax: 0.003, blancoLetras: 3,          // en blanco: < 0,3 % de tinta y menos de 3 trazos con tamaño de letra
+            xAlturaMitades: 11, xAlturaCuartos: 6,      // altura de la letra (mediana, px a 1568 de lado): ≤ 11 → 2 partes; ≤ 6 → 4 partes
+            giroMargen: 0.3, giroSeguro: 0.6, giroLineasMin: 10,   // elongación de líneas (log) horizontal vs vertical
+            asimMargen: 0.003, asimLineasMin: 20,       // 0/180: centroide de tinta de las líneas (ascendentes > descendentes)
+            textoMinPalabras: 30, imagenEscaneoPx: 250000,
+            miniaturaPx: 560, partesEscala: 2, imagenMinPxPartes: 2000, lote: 4
+        };
+        // Máscara de tinta (gris < 160) sin las rayas largas (líneas de tabla, bordes del escáner):
+        // tramos de tinta ≥ 8 % del ancho/alto en horizontal o vertical. → { mask, w, h, tinta }
+        function _mascaraTinta(canvas) {
+            const w = canvas.width, h = canvas.height;
+            const d = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+            const mask = new Uint8Array(w * h); let tinta = 0;
+            for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
+                if ((d[j] * 299 + d[j + 1] * 587 + d[j + 2] * 114) < 160000) { mask[i] = 1; tinta++; }
+            }
+            const minH = Math.max(40, Math.round(w * 0.08)), minV = Math.max(40, Math.round(h * 0.08));
+            for (let y = 0; y < h; y++) {
+                let ini = -1; const f = y * w;
+                for (let x = 0; x <= w; x++) {
+                    const on = x < w && mask[f + x];
+                    if (on && ini < 0) ini = x;
+                    else if (!on && ini >= 0) { if (x - ini >= minH) { for (let q = ini; q < x; q++) mask[f + q] = 2; } ini = -1; }
+                }
+            }
+            for (let x = 0; x < w; x++) {
+                let ini = -1;
+                for (let y = 0; y <= h; y++) {
+                    const on = y < h && mask[y * w + x];
+                    if (on && ini < 0) ini = y;
+                    else if (!on && ini >= 0) { if (y - ini >= minV) { for (let q = ini; q < y; q++) mask[q * w + x] = 2; } ini = -1; }
+                }
+            }
+            for (let i = 0; i < mask.length; i++) if (mask[i] === 2) mask[i] = 0;
+            return { mask: mask, w: w, h: h, tinta: tinta };
+        }
+        // Componentes conexas (4 vecinos) con al menos minN píxeles → [{ x0, y0, x1, y1, w, h, n }]
+        function _componentes(mask, w, h, minN) {
+            const lab = new Int32Array(w * h), pila = new Int32Array(w * h), out = [];
+            let id = 0;
+            for (let s = 0; s < mask.length; s++) {
+                if (!mask[s] || lab[s]) continue;
+                id++; let top = 0; pila[top++] = s; lab[s] = id;
+                let x0 = w, x1 = -1, y0 = h, y1 = -1, n = 0;
+                while (top) {
+                    const i = pila[--top]; const x = i % w, y = (i - x) / w; n++;
+                    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    if (x > 0 && mask[i - 1] && !lab[i - 1]) { lab[i - 1] = id; pila[top++] = i - 1; }
+                    if (x < w - 1 && mask[i + 1] && !lab[i + 1]) { lab[i + 1] = id; pila[top++] = i + 1; }
+                    if (y > 0 && mask[i - w] && !lab[i - w]) { lab[i - w] = id; pila[top++] = i - w; }
+                    if (y < h - 1 && mask[i + w] && !lab[i + w]) { lab[i + w] = id; pila[top++] = i + w; }
+                }
+                if (n >= minN) out.push({ x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0 + 1, h: y1 - y0 + 1, n: n });
+            }
+            return out;
+        }
+        // Suavizado RLSA: rellena los huecos blancos de hasta g píxeles a lo largo de las filas
+        // (horizontal) o de las columnas → las letras de una línea se funden en un solo trazo
+        function _rlsa(mask, w, h, g, horizontal) {
+            const m2 = new Uint8Array(mask);
+            if (horizontal) {
+                for (let y = 0; y < h; y++) { const f = y * w; let ult = -1; for (let x = 0; x < w; x++) { if (mask[f + x]) { if (ult >= 0 && x - ult - 1 <= g) for (let q = ult + 1; q < x; q++) m2[f + q] = 1; ult = x; } } }
+            } else {
+                for (let x = 0; x < w; x++) { let ult = -1; for (let y = 0; y < h; y++) { if (mask[y * w + x]) { if (ult >= 0 && y - ult - 1 <= g) for (let q = ult + 1; q < y; q++) m2[q * w + x] = 1; ult = y; } } }
+            }
+            return m2;
+        }
+        function _medianaPonderada(items, val) {
+            if (!items.length) return 0;
+            const s = items.slice().sort((a, b) => val(a) - val(b));
+            let tot = 0; s.forEach(c => { tot += c.n; });
+            let acc = 0; for (const c of s) { acc += c.n; if (acc >= tot / 2) return val(c); }
+            return val(s[s.length - 1]);
+        }
+        // Análisis de un canvas (página renderizada a 1568 px de lado largo, ~150 ms):
+        //  oscuro, enBlanco, xAltura/xAnchura (mediana de alto/ancho de las letras), deLado (las
+        //  líneas de texto van en vertical), seguro, asimH/asimV (para 0/180 y 90/270), perfiles
+        //  sin rayas por filas/columnas (para el corte en partes)
+        function analizarCanvas(canvas) {
+            const m = _mascaraTinta(canvas), mask = m.mask, w = m.w, h = m.h;
+            const oscuro = m.tinta / (w * h);
+            const cc = _componentes(mask, w, h, 3);
+            const letras = cc.filter(c => c.h >= 3 && c.w >= 2 && c.h <= 80 && c.w <= 80 && c.n >= 6);
+            const an = { w: w, h: h, oscuro: oscuro, enBlanco: oscuro < PREP.blancoMax && letras.length < PREP.blancoLetras,
+                         letras: letras.length, xAltura: 0, xAnchura: 0, lineas: 0, eH: 0, eV: 0, deLado: false, seguro: false,
+                         asimH: { centroide: 0.5, lineas: 0 }, asimV: { centroide: 0.5, lineas: 0 }, filas: null, cols: null };
+            if (an.enBlanco) return an;
+            const H = _medianaPonderada(letras, c => c.h), Wl = _medianaPonderada(letras, c => c.w);
+            an.xAltura = H; an.xAnchura = Wl;
+            const g = Math.max(2, Math.round(Math.min(H, Wl) * 0.8));
+            const ccH = _componentes(_rlsa(mask, w, h, g, true), w, h, 20), ccV = _componentes(_rlsa(mask, w, h, g, false), w, h, 20);
+            const elong = (lista, horiz) => { let s = 0, a = 0; lista.forEach(c => { s += c.n * Math.log(horiz ? c.w / c.h : c.h / c.w); a += c.n; }); return a ? s / a : 0; };
+            an.eH = elong(ccH, true); an.eV = elong(ccV, false);
+            an.deLado = an.eV > an.eH + PREP.giroMargen;
+            an.seguro = Math.abs(an.eH - an.eV) >= PREP.giroSeguro && Math.max(ccH.length, ccV.length) >= PREP.giroLineasMin;
+            // asimetría de las líneas de texto: en texto latino derecho el centroide de tinta queda
+            // por debajo del centro de la línea (ascendentes y mayúsculas pesan más que los descendentes).
+            // asimH: líneas horizontales, centroide en y (0 arriba … 1 abajo); asimV: líneas verticales
+            // (página de lado), centroide en x (0 izquierda … 1 derecha)
+            const asimetria = (lineas, horiz) => {
+                let s = 0, a = 0;
+                lineas.forEach(c => {
+                    const largo = horiz ? c.h : c.w; if (largo < 2) return;
+                    let mt = 0, mp = 0;
+                    for (let y = c.y0; y <= c.y1; y++) { const base = y * w; for (let x = c.x0; x <= c.x1; x++) { if (mask[base + x]) { mt++; mp += horiz ? (y - c.y0) : (x - c.x0); } } }
+                    if (mt) { s += c.n * (mp / mt / (largo - 1)); a += c.n; }
+                });
+                return { centroide: a ? s / a : 0.5, lineas: lineas.length };
+            };
+            const lineasH = ccH.filter(c => c.w / c.h >= 3 && c.h >= 5 && c.h <= 6 * H + 10);
+            const lineasV = ccV.filter(c => c.h / c.w >= 3 && c.w >= 5 && c.w <= 6 * Wl + 10);
+            an.lineas = an.deLado ? lineasV.length : lineasH.length;
+            an.asimH = asimetria(lineasH, true); an.asimV = asimetria(lineasV, false);
+            const filas = new Float32Array(h), cols = new Float32Array(w);
+            for (let y = 0; y < h; y++) { const f = y * w; for (let x = 0; x < w; x++) { if (mask[f + x]) { filas[y]++; cols[x]++; } } }
+            an.filas = filas; an.cols = cols;
+            return an;
+        }
+        // El mismo análisis visto tras girar la página `giro` grados en sentido horario (sin
+        // volver a analizar): se intercambian alto/ancho y se recolocan los perfiles
+        function girarAnalisis(an, giro) {
+            giro = ((parseInt(giro, 10) || 0) % 360 + 360) % 360;
+            if (!giro || an.enBlanco) return an;
+            const rev = v => { const r = new Float32Array(v.length); for (let i = 0; i < v.length; i++) r[i] = v[v.length - 1 - i]; return r; };
+            const o = Object.assign({}, an);
+            if (giro === 180) { o.filas = rev(an.filas); o.cols = rev(an.cols); return o; }
+            o.w = an.h; o.h = an.w; o.xAltura = an.xAnchura; o.xAnchura = an.xAltura; o.deLado = !an.deLado;
+            if (giro === 90) { o.cols = rev(an.filas); o.filas = an.cols; }      // (x, y) → (h-1-y, x)
+            else { o.cols = an.filas; o.filas = rev(an.cols); }                 // 270: (x, y) → (y, w-1-x)
+            return o;
+        }
+        // canvas girado `grados` en sentido horario (0/90/180/270)
+        function girarCanvas(canvas, grados) {
+            grados = ((parseInt(grados, 10) || 0) % 360 + 360) % 360;
+            if (!grados) return canvas;
+            const lado = grados === 180;
+            const c2 = document.createElement('canvas');
+            c2.width = lado ? canvas.width : canvas.height; c2.height = lado ? canvas.height : canvas.width;
+            const ctx = c2.getContext('2d');
+            ctx.translate(c2.width / 2, c2.height / 2); ctx.rotate(grados * Math.PI / 180);
+            ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+            return c2;
+        }
+        // Giro estimado sin IA (sentido horario) a partir del análisis, sin volver a mirar la imagen.
+        // Derecha o boca abajo: el centroide de las líneas horizontales (por debajo del centro =
+        // derecha). De lado: lo habitual es 270 (página apaisada escaneada en vertical, con la
+        // cabecera a la derecha); si el centroide de las líneas verticales cae a la derecha → 90.
+        function giroHeuristico(an) {
+            const fiable = a => a && a.lineas >= PREP.asimLineasMin;
+            if (!an.deLado) return (fiable(an.asimH) && an.asimH.centroide < 0.5 - PREP.asimMargen) ? 180 : 0;
+            return (fiable(an.asimV) && an.asimV.centroide > 0.5 + PREP.asimMargen) ? 90 : 270;
+        }
+        // Corte de `grande` (render a doble resolución, misma orientación que `an`) en 2 partes por
+        // el lado largo o en 4; cada corte por el hueco con menos tinta a ±15 % del centro.
+        // → { lienzos: [canvas…], limpio: true si todos los cortes caen en huecos sin tinta }
+        function partirCanvas(grande, an, n) {
+            const esc = grande.width / an.w;
+            const valle = perfil => {
+                const len = perfil.length, centro = len / 2, margen = Math.round(len * 0.15);
+                let mejor = -1, mejorTinta = Infinity;
+                for (let i = Math.max(1, Math.round(centro - margen)); i < Math.min(len - 1, Math.round(centro + margen)); i++) {
+                    const t = perfil[i - 1] + perfil[i] + perfil[i + 1];
+                    if (t < mejorTinta || (t === mejorTinta && Math.abs(i - centro) < Math.abs(mejor - centro))) { mejorTinta = t; mejor = i; }
+                }
+                return { pos: Math.round((mejor < 0 ? centro : mejor) * esc), limpio: mejorTinta <= 3 };
+            };
+            const trozo = (x, y, w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(grande, x, y, w, h, 0, 0, w, h); return c; };
+            const W = grande.width, Hh = grande.height;
+            const cx = valle(an.cols), cy = valle(an.filas);
+            if (n >= 4) {
+                return { limpio: cx.limpio && cy.limpio, lienzos: [trozo(0, 0, cx.pos, cy.pos), trozo(cx.pos, 0, W - cx.pos, cy.pos), trozo(0, cy.pos, cx.pos, Hh - cy.pos), trozo(cx.pos, cy.pos, W - cx.pos, Hh - cy.pos)] };
+            }
+            if (W >= Hh) return { limpio: cx.limpio, lienzos: [trozo(0, 0, cx.pos, Hh), trozo(cx.pos, 0, W - cx.pos, Hh)] };   // apaisada: izquierda / derecha
+            return { limpio: cy.limpio, lienzos: [trozo(0, 0, W, cy.pos), trozo(0, cy.pos, W, Hh - cy.pos)] };               // vertical: arriba / abajo
+        }
+        // Claude reduce toda imagen a ≤ 1568 px de lado largo y ≈ 1,19 Mpx: se le manda ya a ese
+        // tamaño (la misma información que vería, con 2–3 veces menos bytes que subir)
+        function _ajustarAClaude(canvas) {
+            const w = canvas.width, h = canvas.height;
+            const k = Math.min(1, NAV_COUNT.longSidePx / Math.max(w, h), Math.sqrt(NAV_COUNT.maxPixels / (w * h)));
+            if (k >= 0.999) return canvas;
+            const c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(w * k)); c.height = Math.max(1, Math.floor(h * k));
+            const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(canvas, 0, 0, c.width, c.height);
+            return c;
+        }
+        async function _miniaturaB64(canvas) {
+            const k = Math.min(1, PREP.miniaturaPx / Math.max(canvas.width, canvas.height));
+            const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
+            c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+            const r = await _canvasAJpegB64(c); c.width = 1; c.height = 1; return r.data;
+        }
+        // Orientación de hasta 4 miniaturas con Haiku → grados a girar en sentido horario
+        async function orientacionConClaude(miniaturas, key) {
+            const content = [];
+            miniaturas.forEach((m, i) => { content.push({ type: 'text', text: 'Imagen ' + (i + 1) + ':' }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: m } }); });
+            content.push({ type: 'text', text: 'Son páginas escaneadas de documentos. Para CADA imagen, di cuántos grados hay que girarla EN SENTIDO HORARIO para que su texto quede derecho y legible: 0 (ya está derecha), 90, 180 (está boca abajo) o 270. Responde SOLO con JSON, sin nada más: {"giros":[0,90,...]} (un número por imagen, en el mismo orden).' });
+            const body = { model: NAV_COUNT.modelOrientacion, max_tokens: 60, messages: [{ role: 'user', content: content }] };
+            const resp = await fetchClaude(key, body);
+            const txt = await resp.text();
+            if (resp.status !== 200) throw new Error('HTTP ' + resp.status);
+            const j = JSON.parse(txt);
+            const raw = (j.content || []).filter(c => c && c.type === 'text' && c.text).map(c => c.text).join('\n');
+            const p = factJsonDeRespuesta(raw);
+            if (!p || !Array.isArray(p.giros)) throw new Error('respuesta sin JSON');
+            return miniaturas.map((m, i) => { const g = parseInt(p.giros[i], 10); return [0, 90, 180, 270].indexOf(g) >= 0 ? g : 0; });
+        }
+        // Texto de la capa de texto de una página de PDF, y si la página lleva una imagen de
+        // escaneado (grande). Un logotipo pequeño no cuenta como escaneado.
+        async function textoCapaPdf(page) {
+            const tc = await page.getTextContent();
+            let out = '', lastY = null;
+            tc.items.forEach(it => {
+                if (!it || !it.str) return;
+                const y = Math.round((it.transform || [0, 0, 0, 0, 0, 0])[5]);
+                if (lastY !== null && Math.abs(y - lastY) > 2) out += '\n'; else if (out && !/\s$/.test(out) && !/^\s/.test(it.str)) out += ' ';
+                out += it.str; lastY = y;
+            });
+            const palabras = countWordsLikeWordFront(out);
+            if (palabras < PREP.textoMinPalabras) return { texto: out.trim(), palabras: palabras, escaneo: true };   // sin capa útil: ni se mira si hay imagen (ahorra decodificarla)
+            let escaneo = false;
+            try {
+                const ops = await page.getOperatorList();
+                const O = pdfjsLib.OPS;
+                const pintar = [O.paintImageXObject, O.paintJpegXObject, O.paintImageXObjectRepeat, O.paintImageMaskXObject, O.paintInlineImageXObject];
+                for (let i = 0; i < ops.fnArray.length && !escaneo; i++) {
+                    if (pintar.indexOf(ops.fnArray[i]) < 0) continue;
+                    const a = ops.argsArray[i];
+                    let img = null;
+                    try { const id = a && a[0]; img = (typeof id === 'string' && page.objs.has(id)) ? page.objs.get(id) : (id && id.width ? id : null); } catch (e) { img = null; }
+                    if (!img) { escaneo = true; break; }   // no se puede saber: por seguridad, se trata como escaneado (visión)
+                    if ((img.width || 0) * (img.height || 0) >= PREP.imagenEscaneoPx) escaneo = true;
+                }
+            } catch (e) { escaneo = true; }
+            return { texto: out.trim(), palabras: palabras, escaneo: escaneo };
+        }
+        async function _abrirPdfConContrasena(bytes, nombre) {
+            const task = pdfjsLib.getDocument({ data: bytes });
+            task.onPassword = (cb, motivo) => {
+                const p = window.prompt((motivo === 2 ? 'Contraseña incorrecta. ' : '') + 'El PDF «' + nombre + '» tiene contraseña. Escríbela para contar sus palabras:');
+                if (p === null) { task.destroy(); return; }
+                cb(p);
+            };
+            return task.promise;
+        }
+        // Termina UNA página ya renderizada (canvas a 1568 px, análisis hecho) → entrada de `pages`.
+        // render2x: devuelve el mismo contenido a doble resolución (para las partes), o null si la
+        // imagen de origen no da para más. giroClaude: grados según Haiku, o null si no se pudo preguntar.
+        async function _terminarPagina(canvas, an, base, render2x, giroClaude) {
+            const prep = { enBlanco: false, giro: 0, giroPor: '', partes: 1, corteLimpio: true, modo: 'imagen', xAltura: an.xAltura, oscuro: Math.round(an.oscuro * 10000) / 100 };
+            let giro = 0;
+            const hayClaude = giroClaude !== null && giroClaude !== undefined;
+            // la heurística manda si no hay Haiku, o si está segura de que Haiku se equivoca de eje
+            if (!hayClaude || (an.seguro && ((giroClaude % 180) === 90) !== an.deLado)) {
+                giro = giroHeuristico(an);
+                prep.giroPor = hayClaude ? 'heurística (Haiku decía ' + giroClaude + '°)' : 'heurística';
+            } else { giro = giroClaude; prep.giroPor = 'claude'; }
+            prep.giro = giro;
+            const cv = giro ? girarCanvas(canvas, giro) : canvas;
+            if (giro) an = girarAnalisis(an, giro);
+            prep.xAltura = an.xAltura;
+            // letra pequeña → 2 partes (4 si es menuda) a doble resolución
+            let nPartes = 1;
+            if (render2x && an.xAltura > 0) nPartes = an.xAltura <= PREP.xAlturaCuartos ? 4 : (an.xAltura <= PREP.xAlturaMitades ? 2 : 1);
+            let lienzos = null;
+            if (nPartes > 1) {
+                try {
+                    const grande = girarCanvas(await render2x(), giro);
+                    const corte = partirCanvas(grande, an, nPartes);
+                    lienzos = corte.lienzos; prep.corteLimpio = corte.limpio;
+                    grande.width = 1; grande.height = 1;
+                } catch (e) { lienzos = null; prep.corteLimpio = true; }
+            }
+            lienzos = lienzos || [cv];
+            const out = [];
+            for (let i = 0; i < lienzos.length; i++) {
+                const l = _ajustarAClaude(lienzos[i]);
+                const img = await _canvasAJpegB64(l);
+                out.push({ mediaType: 'image/jpeg', data: img.data, sizeBytes: img.bytes, px: l.width + 'x' + l.height, parte: lienzos.length > 1 ? (i + 1) : 0, de: lienzos.length });
+                if (l !== lienzos[i]) { l.width = 1; l.height = 1; }
+                if (lienzos[i] !== canvas && lienzos[i] !== cv) { lienzos[i].width = 1; lienzos[i].height = 1; }
+            }
+            if (cv !== canvas) { cv.width = 1; cv.height = 1; }
+            prep.partes = out.length;
+            return Object.assign({}, base, { prep: prep, partes: out, sizeBytes: out.reduce((s, p) => s + p.sizeBytes, 0), px: out.map(p => p.px).join(' + ') });
+        }
         // files: [{ name, type, content? (base64), bytes? (ArrayBuffer/Uint8Array), pagesFilter?, instructions? }]
+        // → { pages: [{ fileName, pageNum, totalPagesInFile, fileInstructions, prep, partes:[{mediaType,data,…}] | texto }], prepErrors, noSoportados, resumen }
         async function prepararPaginasNavegador(files, fileSettings, onProgress) {
             await loadPdfJs();
             const pages = []; const prepErrors = []; const noSoportados = [];
+            const key = navCountKey();
+            // las páginas con imagen esperan en un lote de 4: una sola pregunta de orientación a Haiku por lote
+            const lote = [];
+            const terminarLote = async () => {
+                if (!lote.length) return;
+                let giros = null;
+                if (key) {
+                    try { giros = await orientacionConClaude(await Promise.all(lote.map(x => _miniaturaB64(x.canvas))), key); }
+                    catch (e) { console.warn('Orientación con Claude no disponible (' + ((e && e.message) || e) + '): se usa la heurística'); giros = null; }
+                }
+                for (let j = 0; j < lote.length; j++) {
+                    const x = lote[j];
+                    pages[x.idx] = await _terminarPagina(x.canvas, x.an, x.base, x.render2x, giros ? giros[j] : null);
+                    x.canvas.width = 1; x.canvas.height = 1;
+                    if (x.fin) { try { x.fin(); } catch (e) {} }
+                    if (onProgress) onProgress(pages.filter(Boolean).length, x.base.fileName, x.base.pageNum, x.base.totalPagesInFile);
+                }
+                lote.length = 0;
+            };
+            const encolar = async (canvas, base, render2x, fin) => {
+                const an = analizarCanvas(canvas);
+                if (an.enBlanco) {   // reverso en blanco: no va a Claude
+                    pages.push(Object.assign({}, base, { prep: { enBlanco: true, giro: 0, giroPor: '', partes: 0, corteLimpio: true, modo: 'imagen', xAltura: 0, oscuro: Math.round(an.oscuro * 10000) / 100 }, partes: [], sizeBytes: 0, px: 'en blanco' }));
+                    canvas.width = 1; canvas.height = 1;
+                    if (fin) { try { fin(); } catch (e) {} }
+                    if (onProgress) onProgress(pages.filter(Boolean).length, base.fileName, base.pageNum, base.totalPagesInFile);
+                    return;
+                }
+                const idx = pages.length; pages.push(null);
+                lote.push({ idx: idx, canvas: canvas, an: an, base: base, render2x: render2x, fin: fin });
+                if (lote.length >= PREP.lote) await terminarLote();
+            };
+            const renderPagina = async (page, escala) => {
+                const vp0 = page.getViewport({ scale: 1 });
+                const vp = page.getViewport({ scale: (NAV_COUNT.longSidePx * escala) / Math.max(vp0.width, vp0.height) });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(vp.width)); canvas.height = Math.max(1, Math.round(vp.height));
+                const ctx2 = canvas.getContext('2d');
+                ctx2.fillStyle = '#ffffff'; ctx2.fillRect(0, 0, canvas.width, canvas.height);
+                await page.render({ canvasContext: ctx2, viewport: vp }).promise;
+                return canvas;
+            };
             for (const f of files) {
                 const name = f.name;
                 const mime = ((f.type || '') || tipoPorExtension(name)).toLowerCase();
@@ -10443,49 +10775,73 @@ Ejemplos: «Traducir solo página 2» · «Solo el cuerpo del documento, sin sel
                 try {
                     if (mime === 'application/pdf') {
                         const bytes = f.bytes ? new Uint8Array(f.bytes) : _b64ToBytes(f.content || '');
-                        const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+                        const doc = await _abrirPdfConContrasena(bytes, name);
                         const n = doc.numPages;
                         for (let i = 1; i <= n; i++) {
                             if (allowed && !allowed[i]) continue;
                             const page = await doc.getPage(i);
-                            const vp0 = page.getViewport({ scale: 1 });
-                            const scale = NAV_COUNT.longSidePx / Math.max(vp0.width, vp0.height);
-                            const vp = page.getViewport({ scale: scale });
-                            const canvas = document.createElement('canvas');
-                            canvas.width = Math.max(1, Math.round(vp.width)); canvas.height = Math.max(1, Math.round(vp.height));
-                            const ctx2 = canvas.getContext('2d');
-                            ctx2.fillStyle = '#ffffff'; ctx2.fillRect(0, 0, canvas.width, canvas.height);
-                            await page.render({ canvasContext: ctx2, viewport: vp }).promise;
-                            const img = await _canvasAJpegB64(canvas);
-                            pages.push({ fileName: name, pageNum: i, mediaType: 'image/jpeg', data: img.data, sizeBytes: img.bytes,
-                                         fileInstructions: instr, totalPagesInFile: n, px: canvas.width + 'x' + canvas.height });
-                            try { page.cleanup(); } catch (e) {}
-                            canvas.width = 1; canvas.height = 1;
-                            if (onProgress) onProgress(pages.length, name, i, n);
+                            const base = { fileName: name, pageNum: i, fileInstructions: instr, totalPagesInFile: n };
+                            // PDF editable de verdad: el texto, no la imagen
+                            let capa = null;
+                            try { capa = await textoCapaPdf(page); } catch (e) { capa = null; }
+                            if (capa && capa.palabras >= PREP.textoMinPalabras && !capa.escaneo) {
+                                pages.push(Object.assign({}, base, { prep: { enBlanco: false, giro: 0, giroPor: '', partes: 1, corteLimpio: true, modo: 'texto', xAltura: 0, palabrasCapa: capa.palabras }, partes: [], texto: capa.texto, sizeBytes: capa.texto.length, px: 'texto' }));
+                                try { page.cleanup(); } catch (e) {}
+                                if (onProgress) onProgress(pages.filter(Boolean).length, name, i, n);
+                                continue;
+                            }
+                            const canvas = await renderPagina(page, 1);
+                            await encolar(canvas, base, () => renderPagina(page, PREP.partesEscala), () => { try { page.cleanup(); } catch (e) {} });
                         }
+                        await terminarLote();
                         try { await doc.destroy(); } catch (e) {}
                     } else if (/^image\/(jpeg|png|gif|webp)$/.test(mime)) {
                         if (allowed && !allowed[1]) continue;
-                        let data = f.content || _bytesToB64(f.bytes || new Uint8Array(0));
-                        let mt = mime; let size = Math.round(data.length * 0.75);
-                        if (size > NAV_COUNT.maxImageBytes) {
-                            const r = await _reescalarImagen(data, mime);
-                            data = r.data; size = r.bytes; mt = 'image/jpeg';
-                        }
-                        pages.push({ fileName: name, pageNum: 1, mediaType: mt, data: data, sizeBytes: size, fileInstructions: instr, totalPagesInFile: 1 });
-                        if (onProgress) onProgress(pages.length, name, 1, 1);
+                        const data = f.content || _bytesToB64(f.bytes || new Uint8Array(0));
+                        const bmp = await createImageBitmap(new Blob([_b64ToBytes(data)], { type: mime }));
+                        const dibujar = escala => {
+                            const k = Math.min(1, (NAV_COUNT.longSidePx * escala) / Math.max(bmp.width, bmp.height));
+                            const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+                            const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height); return c;
+                        };
+                        const base = { fileName: name, pageNum: 1, fileInstructions: instr, totalPagesInFile: 1 };
+                        // una foto pequeña no gana nada partiéndose: solo si tiene resolución de sobra
+                        const render2x = Math.max(bmp.width, bmp.height) >= PREP.imagenMinPxPartes ? (async () => dibujar(PREP.partesEscala)) : null;
+                        await encolar(dibujar(1), base, render2x, () => { try { bmp.close(); } catch (e) {} });
                     } else {
                         noSoportados.push(name + (mime ? ' (' + mime + ')' : ''));
                     }
                 } catch (e) {
-                    prepErrors.push({ fileName: name, pageNum: 0, errorMsg: 'preparación: ' + ((e && e.message) || e) });
+                    await terminarLote();
+                    const msg = (e && e.name === 'PasswordException') || /password/i.test((e && e.message) || '') ? 'PDF con contraseña (no se ha escrito o es incorrecta)' : ((e && e.message) || String(e));
+                    prepErrors.push({ fileName: name, pageNum: 0, errorMsg: 'preparación: ' + msg });
                 }
             }
-            return { pages: pages, prepErrors: prepErrors, noSoportados: noSoportados };
+            await terminarLote();
+            const listas = pages.filter(Boolean);
+            return { pages: listas, prepErrors: prepErrors, noSoportados: noSoportados, resumen: resumenPreparacion(listas) };
+        }
+        function resumenPreparacion(pages) {
+            const r = { total: pages.length, enBlanco: 0, giradas: 0, heuristica: 0, mitades: 0, cuartos: 0, texto: 0, aClaude: 0 };
+            pages.forEach(p => { const q = p.prep || {}; if (q.enBlanco) r.enBlanco++; else { r.aClaude++; if (q.giro) r.giradas++; if (q.giro && /^heurística/.test(q.giroPor || '')) r.heuristica++; if (q.partes === 2) r.mitades++; if (q.partes >= 4) r.cuartos++; if (q.modo === 'texto') r.texto++; } });
+            return r;
+        }
+        function textoResumenPreparacion(r) {
+            const t = [];
+            if (r.enBlanco) t.push(r.enBlanco + ' en blanco');
+            if (r.giradas) t.push(r.giradas + (r.giradas === 1 ? ' girada' : ' giradas') + (r.heuristica ? ' (' + r.heuristica + ' sin Haiku, por heurística)' : ''));
+            if (r.mitades) t.push(r.mitades + ' en mitades (letra pequeña)');
+            if (r.cuartos) t.push(r.cuartos + ' en cuartos (letra menuda)');
+            if (r.texto) t.push(r.texto + ' con capa de texto');
+            return t.join(' · ');
         }
 
         // ---------- 2. prompt y parseo: copia fiel de callClaudeBatch (Apps Script) ----------
-        function buildPromptRecuento(sourceLang, internalComments, fileInstr) {
+        function buildPromptRecuento(sourceLang, internalComments, fileInstr, modo) {
+            modo = modo || {};
+            const notaModo = modo.texto
+                ? `\n\nATENCIÓN: en vez de una imagen recibes el TEXTO de la página (capa de texto del PDF). Aplica exactamente las mismas reglas: devuelve en "text" únicamente lo que esté en ${sourceLang}, tal cual está (sin corregir, resumir ni reordenar), y omite el resto.`
+                : (modo.parte ? `\n\nATENCIÓN: esta imagen es la parte ${modo.parte} de ${modo.de} de UNA MISMA PÁGINA, cortada por un hueco sin texto para ganar resolución. Transcribe solo lo que se ve en esta parte. Si aun así una palabra queda cortada por el borde del recorte, transcríbela solo si en esta parte se ve su inicio (la otra parte no la cuenta).` : '');
             const globalInstructions = internalComments
                 ? `\n\nINSTRUCCIONES DEL CLIENTE / USUARIO (prioritarias, aplicar SIEMPRE): "${internalComments}".\nAplica estas instrucciones estrictamente al transcribir. En particular:\n- Si piden traducir/contabilizar SOLO ciertas páginas, transcribe únicamente esas y omite el resto (devuelve {"text": ""} para las otras).\n- Si piden filtrar partes (ej. "solo lo subrayado", "solo cuerpo, sin sellos"), transcribe únicamente esas partes.\n- Si dan contexto sobre el documento (idioma específico, formato, etc.), tenlo en cuenta para decidir qué es transcribible y qué no.\n`
                 : '';
@@ -10520,6 +10876,8 @@ Además del texto en ${sourceLang}, indica qué OTROS idiomas aparecen en esta p
 - Si la página está ÍNTEGRAMENTE en otro idioma, devuelve "text": "" y lista ese idioma en "otros_idiomas". Esto es NORMAL y correcto, no es un error.
 - Si no hay nada en otro idioma, devuelve "otros_idiomas": [].
 - Ignora en este recuento las palabras sueltas de membretes, logotipos y nombres propios: solo cuentan bloques de texto reales.
+
+${notaModo}
 
 Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
 {"text": "...", "otros_idiomas": [{"idioma": "Inglés", "palabras_aprox": 120}]}`;
@@ -10561,12 +10919,13 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 return { ok: false, errorMsg: 'Parse error: ' + e.message };
             }
         }
-        async function _llamarClaudePagina(page, prompt, key) {
-            const content = [
-                { type: 'image', source: { type: 'base64', media_type: page.mediaType, data: page.data } },
-                { type: 'text', text: prompt }
-            ];
-            const body = { model: NAV_COUNT.model, max_tokens: NAV_COUNT.maxTokens, messages: [{ role: 'user', content: content }] };   // v3.10.93: sin temperature (Sonnet 5.5 la rechaza con HTTP 400)
+        // v3.10.98: una "parte" es una imagen (página entera o mitad) o el texto de la capa del PDF
+        async function _llamarClaudePagina(parte, prompt, key) {
+            const content = parte.texto !== undefined
+                ? [{ type: 'text', text: 'TEXTO DE LA PÁGINA:\n«««\n' + parte.texto + '\n»»»' }, { type: 'text', text: prompt }]
+                : [{ type: 'image', source: { type: 'base64', media_type: parte.mediaType, data: parte.data } }, { type: 'text', text: prompt }];
+            const modelo = parte.texto !== undefined ? NAV_COUNT.modelTexto : NAV_COUNT.model;
+            const body = { model: modelo, max_tokens: NAV_COUNT.maxTokens, messages: [{ role: 'user', content: content }] };   // v3.10.93: sin temperature (Sonnet 5.5 la rechaza con HTTP 400)
             const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;   // v3.10.64: "Detener todo"
             const desenlazar = _enlazarParada(ctrl);
             if (ctrl) { _fetchsActivos.add(ctrl); pintarBotonDetener(); }
@@ -10581,21 +10940,22 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         }
 
         // ---------- 3. N páginas en paralelo con reintentos ----------
+        // v3.10.98: cada página puede ser: en blanco (0 palabras, sin llamada), texto de capa
+        // (una llamada a Haiku) o 1–2 imágenes (una llamada a Sonnet por imagen; se suman).
         async function contarPaginasNavegador(pages, sourceLang, internalComments, opts) {
             opts = opts || {};
             const key = navCountKey();
             const paralelo = Math.max(1, Math.min(opts.paralelo || navCountParallel(), pages.length));
             const results = new Array(pages.length);
             const perPage = pages.map((p, i) => ({ idx: i, fileName: p.fileName, pageNum: p.pageNum, wholeFile: false, totalPagesInFile: p.totalPagesInFile || 1,
-                                                  sizeBytes: p.sizeBytes || 0, attempts: 0, ms: 0, succeededOnAttempt: null, finalError: null }));
+                                                  sizeBytes: p.sizeBytes || 0, attempts: 0, ms: 0, succeededOnAttempt: null, finalError: null, prep: p.prep || null }));
             const t0 = performance.now();
-            let siguiente = 0, hechas = 0, claveRechazada = false;
+            let siguiente = 0, hechas = 0, claveRechazada = false, llamadas = 0;
             const INTENTOS = NAV_COUNT.maxRetries + 1;
             const stopSeqInicio = _stopSeq;                 // v3.10.64: "Detener todo" corta el bucle
             const detenido = () => _stopSeq !== stopSeqInicio;
-            async function procesar(i) {
-                const p = pages[i];
-                const prompt = buildPromptRecuento(sourceLang, internalComments, p.fileInstructions);
+            // una parte con reintentos → { ok, words, text, otrosIdiomas, sinTextoOrigen } | { ok:false, errorMsg }
+            async function llamarParte(i, parte, prompt) {
                 let vaciosSeguidos = 0, ultimo = null;
                 for (let intento = 1; intento <= INTENTOS; intento++) {
                     if (claveRechazada || detenido()) break;
@@ -10603,33 +10963,55 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                         const espera = Math.min(30000, 2000 * Math.pow(2, intento - 2)) + ((ultimo && ultimo.retryAfterMs) || 0);
                         await new Promise(r => setTimeout(r, espera));
                     }
-                    const tA = performance.now(); perPage[i].attempts++;
+                    const tA = performance.now(); perPage[i].attempts++; llamadas++;
                     let r;
-                    try { r = parseRespuestaClaude(await _llamarClaudePagina(p, prompt, key)); }
+                    try { r = parseRespuestaClaude(await _llamarClaudePagina(parte, prompt, key)); }
                     catch (e) { r = { ok: false, errorMsg: 'red: ' + ((e && e.message) || e) }; }
                     perPage[i].ms += Math.round(performance.now() - tA);
-                    if (r.ok) {
-                        perPage[i].succeededOnAttempt = intento; perPage[i].finalError = null;
-                        perPage[i].words = r.words || 0; perPage[i].textLength = (r.text || '').length;
-                        results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: r.words, text: r.text, error: false,
-                                       otrosIdiomas: r.otrosIdiomas || [], sinTextoOrigen: !!r.sinTextoOrigen };
-                        return;
-                    }
-                    ultimo = r; perPage[i].finalError = r.errorMsg;
+                    if (r.ok) return r;
+                    ultimo = r;
                     vaciosSeguidos = r.vacio ? vaciosSeguidos + 1 : 0;
                     if (r.httpCode === 401 || r.httpCode === 403) { claveRechazada = true; break; }
                     if (r.httpCode === 400 || r.httpCode === 413) break;   // petición mal formada / demasiado grande: reintentar no ayuda
                 }
-                if (vaciosSeguidos >= INTENTOS) {
-                    // vacío determinista (como en el servidor): 0 palabras, sin texto en idioma origen
-                    perPage[i].finalError = null;
-                    results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: false, otrosIdiomas: [], sinTextoOrigen: true, inferido: true };
+                if (vaciosSeguidos >= INTENTOS) return { ok: true, words: 0, text: '', otrosIdiomas: [], sinTextoOrigen: true, inferido: true };   // vacío determinista (como en el servidor)
+                return ultimo || { ok: false, errorMsg: detenido() ? 'Detenido por el usuario' : (claveRechazada ? 'clave rechazada' : 'sin respuesta') };
+            }
+            async function procesar(i) {
+                const p = pages[i];
+                const prep = p.prep || {};
+                if (prep.enBlanco) {   // reverso en blanco: 0 palabras, sin llamar a Claude
+                    perPage[i].succeededOnAttempt = 0; perPage[i].words = 0; perPage[i].textLength = 0;
+                    results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: false, otrosIdiomas: [], sinTextoOrigen: false, enBlanco: true, prep: prep };
                     return;
                 }
-                results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: ultimo ? ultimo.errorMsg : 'error', otrosIdiomas: [] };
+                const partes = (p.texto !== undefined && prep.modo === 'texto') ? [{ texto: p.texto }] : (p.partes || []);
+                if (!partes.length) { results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: 'página sin contenido preparado', prep: prep }; return; }
+                let words = 0, text = '', sinTexto = 0, inferido = false; const otros = {};
+                for (let k = 0; k < partes.length; k++) {
+                    const parte = partes[k];
+                    const prompt = buildPromptRecuento(sourceLang, internalComments, p.fileInstructions, { texto: parte.texto !== undefined, parte: parte.parte || 0, de: parte.de || 1 });
+                    const r = await llamarParte(i, parte, prompt);
+                    if (!r.ok) {
+                        perPage[i].finalError = r.errorMsg;
+                        results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: r.errorMsg, prep: prep };
+                        return;
+                    }
+                    words += r.words || 0;
+                    if (r.text) text += (text ? '\n' : '') + r.text;
+                    if (r.sinTextoOrigen) sinTexto++;
+                    if (r.inferido) inferido = true;
+                    (r.otrosIdiomas || []).forEach(o => { if (o && o.idioma) otros[o.idioma] = (otros[o.idioma] || 0) + (o.palabras || 0); });
+                }
+                perPage[i].succeededOnAttempt = perPage[i].attempts; perPage[i].finalError = null;
+                perPage[i].words = words; perPage[i].textLength = text.length;
+                results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: words, text: text, error: false,
+                               otrosIdiomas: Object.keys(otros).map(k => ({ idioma: k, palabras: otros[k] })),
+                               sinTextoOrigen: words === 0 && sinTexto === partes.length, inferido: inferido, prep: prep };
             }
             async function worker() {
-                while (!claveRechazada && !detenido()) {
+                for (;;) {
+                    if (claveRechazada || detenido()) return;
                     const i = siguiente++;
                     if (i >= pages.length) return;
                     await procesar(i);
@@ -10642,7 +11024,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             results._claveRechazada = claveRechazada;
             results._perf = {
                 model: NAV_COUNT.model, totalMs: Math.round(performance.now() - t0), pass1Ms: Math.round(performance.now() - t0), retryMs: 0,
-                chunkSize: paralelo, pauseMs: 0, requests: pages.length, failures: results.filter(r => r && r.error).length, perPage: perPage, navegador: true
+                chunkSize: paralelo, pauseMs: 0, requests: llamadas, failures: results.filter(r => r && r.error).length, perPage: perPage, navegador: true,
+                preparacion: resumenPreparacion(pages)
             };
             return results;
         }
@@ -10668,11 +11051,13 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             });
             const failedPages = results.filter(r => r && r.error).map(r => ({ fileName: r.fileName, pageNum: r.pageNum, errorMsg: r.errorMsg || '' }))
                 .concat(prepErrors || []);
+            const prepResumen = resumenPreparacion(pages);   // v3.10.98
             return {
                 success: true, analysis: analysis,
                 totalWords: analysis.reduce((s, f) => s + f.words, 0),
                 totalPages: analysis.reduce((s, f) => s + (f.pages || 0), 0),
                 failedPages: failedPages, otrosIdiomas: acc, paginasOtroIdioma: paginasOtro,
+                paginasEnBlanco: prepResumen.enBlanco, preparacion: prepResumen,
                 countMethodUsed: 'claude', _perf: results._perf, navegador: true
             };
         }
@@ -10696,8 +11081,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         function _htmlProgresoNavegador(budgetId, pages, results, hechas, paralelo) {
             const porArchivo = {};
             pages.forEach((p, i) => {
-                if (!porArchivo[p.fileName]) porArchivo[p.fileName] = { total: 0, hechas: 0, palabras: 0, fallos: 0 };
-                const a = porArchivo[p.fileName]; a.total++;
+                if (!porArchivo[p.fileName]) porArchivo[p.fileName] = { total: 0, hechas: 0, palabras: 0, fallos: 0, paginas: [] };
+                const a = porArchivo[p.fileName]; a.total++; a.paginas.push(p);
                 const r = results[i];
                 if (r) { a.hechas++; a.palabras += r.words || 0; if (r.error) a.fallos++; }
             });
@@ -10708,7 +11093,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             Object.keys(porArchivo).forEach(n => {
                 const a = porArchivo[n];
                 const estado = a.hechas === a.total ? (a.fallos ? ` ⚠️ ${a.fallos} pág. fallaron` : ' ✓') : '…';
-                html += `<div style="color:#94a3b8;margin-left:14px;">${escapeHtml(n)} · ${a.hechas}/${a.total} págs` + (a.hechas ? ` · ${a.palabras.toLocaleString('es-ES')} palabras` : '') + estado + '</div>';
+                const prepTxt = textoResumenPreparacion(resumenPreparacion(a.paginas));   // v3.10.98
+                html += `<div style="color:#94a3b8;margin-left:14px;">${escapeHtml(n)} · ${a.hechas}/${a.total} págs` + (prepTxt ? ` (${prepTxt})` : '') + (a.hechas ? ` · ${a.palabras.toLocaleString('es-ES')} palabras` : '') + estado + '</div>';
             });
             return html;
         }
@@ -10739,7 +11125,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 prodLogError(kP, msg);
                 return { ok: false, fallbackServidor: !!prep.prepErrors.length, error: msg };
             }
-            prodLogDone(kP, `${files.length} archivo(s) · ${prep.pages.length} página(s)` + (prep.prepErrors.length ? ` · ⚠️ ${prep.prepErrors.length} archivo(s) no se pudieron abrir` : ''));
+            const prepTxt = textoResumenPreparacion(prep.resumen || resumenPreparacion(prep.pages));   // v3.10.98
+            prodLogDone(kP, `${files.length} archivo(s) · ${prep.pages.length} página(s)` + (prepTxt ? ` · ${prepTxt}` : '') + (prep.prepErrors.length ? ` · ⚠️ ${prep.prepErrors.length} archivo(s) no se pudieron abrir` : ''));
 
             const kC = job.k('nav-count');
             const paralelo = Math.max(1, Math.min(navCountParallel(), prep.pages.length));
@@ -10767,7 +11154,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             }
             const res = agregarResultadosNavegador(prep.pages, results, prep.prepErrors);
             prodLogUpdate(kC, `${escapeHtml(p.budgetId)} · Contando con Claude desde el navegador · ${prep.pages.length} páginas · ${paralelo} en paralelo`);
-            if (res.failedPages.length && res.failedPages.length >= prep.pages.length) {
+            if (res.failedPages.length && res.failedPages.length >= prep.pages.length - (res.paginasEnBlanco || 0)) {
                 prodLogError(kC, 'ninguna página se pudo contar: ' + (res.failedPages[0].errorMsg || ''));
                 return { ok: false, fallbackServidor: true, error: 'navegador: ' + (res.failedPages[0].errorMsg || 'todas las páginas fallaron') };
             }
@@ -11077,6 +11464,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 const res = {
                     analysis: data.analysis || [], totalWords: data.totalWords || 0, totalPages: data.totalPages || 0,
                     failedPages: data.failedPages || [], otrosIdiomas: data.otrosIdiomas || null, paginasOtroIdioma: data.paginasOtroIdioma,
+                    paginasEnBlanco: data.paginasEnBlanco || 0, preparacion: data.preparacion || null,   // v3.10.98
                     countMethodUsed: data.countMethodUsed || countMethod(), fileSettings: data.fileSettings || null
                 };
                 // Apps Script anterior a 3.7.90 con archivos en memoria: guarda el navegador
@@ -11623,27 +12011,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         }
         function casillaMarcada(id) { const el = document.getElementById(id); return !!(el && el.classList.contains('checked')); }   // v3.10.71
 
-        function toggleProposedRateFields() {
-            const isChecked = document.getElementById('includeProposedRate').classList.contains('checked');
-            const fields = document.getElementById('proposedRateFields');
-            
-            if (isChecked) {
-                fields.classList.remove('hidden');
-                // Auto-fill with tariff and calculated total
-                const tariff = budgetData.tariffPerWord || 0;
-                const words = budgetData.wordCount || 0;
-                document.getElementById('proposedTariff').value = tariff.toFixed(2);
-                document.getElementById('proposedTotal').value = (tariff * words).toFixed(2);
-            } else {
-                fields.classList.add('hidden');
-            }
-        }
-
-        function updateProposedTotal() {
-            const tariff = parseFloat(document.getElementById('proposedTariff').value) || 0;
-            const words = budgetData.wordCount || 0;
-            document.getElementById('proposedTotal').value = (tariff * words).toFixed(2);
-        }
+        // v3.10.97: "Incluir Proposición Tarifa" retirado del paso 3 (no se usaba)
 
         // ====== PROVIDER EMAIL ======
         async function previewProviderEmail() {
@@ -11668,7 +12036,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 showStatus('No hay ningún traductor seleccionado', 'warning'); setTimeout(hideStatus, 3000); return;
             }
             const includeWords = (parseInt(budgetData.wordCount, 10) || 0) > 0;   // v3.10.82: sin casilla: si hay palabras, van
-            const includeProposedRate = document.getElementById('includeProposedRate').classList.contains('checked');
+            const includeProposedRate = false;   // v3.10.97: opción retirada
 
             // v3.7.95: el modal se abre AL INSTANTE con los datos ya conocidos;
             // la verificación de adjuntos contra Drive (listFolderFiles, la
@@ -11795,17 +12163,6 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             if (allFiles.length > 0) {
                 body += `* Archivos adjuntos (${allFiles.length}):\n`;
                 allFiles.forEach(n => { body += `   - ${n}\n`; });
-            }
-            
-            if (includeProposedRate) {
-                const proposedTariff = parseFloat(document.getElementById('proposedTariff').value) || 0;
-                const proposedTotal = parseFloat(document.getElementById('proposedTotal').value) || 0;
-                if (proposedTariff > 0) {
-                    body += `\n* Tarifa propuesta: ${proposedTariff.toFixed(2).replace('.', ',')} EUR/palabra\n`;
-                }
-                if (proposedTotal > 0) {
-                    body += `* Total propuesto: ${proposedTotal.toFixed(2).replace('.', ',')} EUR\n`;
-                }
             }
             
             const comments = document.getElementById('providerComments').value.trim();
@@ -14076,6 +14433,17 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const el = document.getElementById('providerComments');
             if (el) budgetData.providerComments = el.value.trim();
         }
+        // v3.10.97: las notas internas (paso 1) pasan a las notas para proveedores solo a petición
+        function copiarNotasInternasAProveedores() {
+            const notas = String((document.getElementById('internalComments') || {}).value || budgetData.internalComments || '').trim();
+            const el = document.getElementById('providerComments'); if (!el) return;
+            if (!notas) { showStatus('No hay notas internas que copiar', 'warning'); setTimeout(hideStatus, 2500); return; }
+            const propio = _quitarBloqueAuto(el.value);
+            if (propio.indexOf(notas) > -1) { showStatus('Las notas internas ya están en las notas para proveedores', 'warning'); setTimeout(hideStatus, 2500); return; }
+            el.value = _fusionar(propio ? propio + '\n' + notas : notas, (function () { const t = String(el.value || ''); const i = t.indexOf(MARCA_INI); const j = i >= 0 ? t.indexOf(MARCA_FIN, i) : -1; return i >= 0 && j >= 0 ? t.slice(i, j + MARCA_FIN.length) : ''; })());
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            showStatus('📋 Notas internas copiadas a las notas para proveedores (revísalas antes de enviar)', 'success'); setTimeout(hideStatus, 3000);
+        }
         // contacto editado en el paso 4 → budgetData + campos del paso 1
         function onContactoPaso4Change() {
             const e4 = document.getElementById('clientEmail'), w4 = document.getElementById('clientWhatsApp');
@@ -14456,7 +14824,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             factRender(); factRenderCola();
             factCargarHistorial().then(() => factRenderHistorial()).catch(e => { const h = document.getElementById('factHistorialBody'); if (h) h.innerHTML = '<div style="color:#991b1b;">No se pudo leer el historial: ' + escapeHtml(e.message || String(e)) + '</div>'; });
         }
-        function factSalir() { fact = null; factCola = []; factRenderCola(); factRender(); factEstado('', ''); showHomeScreen(); }
+        function factSalir() { factLimpiar(); showHomeScreen(); }
+        // v3.10.96: vaciar la pantalla sin salir (se puede arrastrar otra factura en cualquier momento; esto lo deja claro)
+        function factLimpiar() {
+            fact = null; factCola = []; _factAbiertaManual = false;
+            factRenderCola(); factRender(); factEstado('', '');
+            const dn = document.getElementById('factDropNombre'); if (dn) dn.textContent = '';
+        }
         // v3.10.92: quitar la abierta de la cola (y abrir la siguiente, si la hay)
         function factDescartar() {
             if (!fact) return;
@@ -14509,6 +14883,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             } finally { _factProcesando = false; }
         }
         function factRenderCola() {
+            const bn = document.getElementById('factNueva'); if (bn) bn.classList.toggle('hidden', !fact && !factCola.length);
             const el = document.getElementById('factCola'); if (!el) return;
             if (factCola.length < 2) { el.classList.add('hidden'); el.innerHTML = ''; return; }
             el.classList.remove('hidden');
@@ -14750,6 +15125,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             // dice que no es de traducción, el parecido de nombre tiene que ser claro (2 palabras);
             // sin traductor emparejado, es un proveedor de servicios.
             it.proveedor = factEmparejarProveedor(it.proveedorFactura, it.tipoClaude === 'servicio');
+            it.emparejadoPor = it.proveedor ? _factEmparejadoPor : '';
             it.tipo = it.proveedor ? 'traductor' : 'servicio';
         }
         function factProveedoresUnicos() {
@@ -14781,12 +15157,18 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             factAliasClaves(pf || {}).forEach(k => { delete a[k]; });
             try { localStorage.setItem('tradutema_fact_alias', JSON.stringify(a)); } catch (e) {}
         }
+        // v3.10.96: caso real 02/12/2026: "María Soledad Rodríguez Val" se emparejó con
+        // "ATAURI CARULLA, María Rosario" por compartir "María". El parecido de nombre ya
+        // no vale con una sola palabra, y se anota de dónde sale cada emparejamiento
+        // (_factEmparejadoPor) para decirlo en pantalla.
+        let _factEmparejadoPor = '';
         function factEmparejarProveedor(pf, estricto) {
+            _factEmparejadoPor = '';
             const lista = factProveedoresUnicos();
             // 1) lo que ya elegiste a mano para este NIF / IBAN / nombre / email
             const alias = factAliasLeer();
             for (const k of factAliasClaves(pf)) {
-                if (alias[k]) { const p = lista.find(x => factNorm(x.nombre) === factNorm(alias[k])); if (p) return p; }
+                if (alias[k]) { const p = lista.find(x => factNorm(x.nombre) === factNorm(alias[k])); if (p) { _factEmparejadoPor = 'alias'; return p; } }
             }
             // 2) por NIF o IBAN de una factura ya registrada (la pestaña Traductores suele
             // llevar el nombre corto, "Marysol", y la factura el completo)
@@ -14794,25 +15176,45 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const prev = hist.find(f => (pf.nif && factNorm(f.NIF) === factNorm(pf.nif)) || (pf.iban && String(f.IBAN || '').replace(/\s/g, '').toUpperCase() === pf.iban));
             if (prev) {
                 if (prev.Tipo === 'servicio') return null;   // v3.10.92: ya registrado como proveedor de servicios
+                _factEmparejadoPor = 'historial:' + prev.NumeroFactura;
                 const p = lista.find(x => factNorm(x.nombre) === factNorm(prev.Proveedor)); if (p) return p; return { nombre: prev.Proveedor, email: '' };
             }
             const email = factNorm(pf.email);
-            if (email) { const porEmail = lista.find(p => factNorm(p.email) === email); if (porEmail) return porEmail; }
+            if (email) { const porEmail = lista.find(p => factNorm(p.email) === email); if (porEmail) { _factEmparejadoPor = 'email'; return porEmail; } }
             const nombre = factNorm(pf.nombre);
             if (!nombre) return null;
             const tokensFact = nombre.split(' ').filter(t => t.length > 2);
-            let mejor = null, mejorPuntos = 0;
+            let mejor = null, mejorPuntos = 0, mejorComunes = [];
             lista.forEach(p => {
                 const tp = factNorm(p.nombre).split(' ').filter(t => t.length > 2);
-                const puntos = tp.filter(t => tokensFact.indexOf(t) > -1).length;
-                if (puntos > mejorPuntos) { mejorPuntos = puntos; mejor = p; }
+                const comunes = tp.filter(t => tokensFact.indexOf(t) > -1);
+                if (comunes.length > mejorPuntos) { mejorPuntos = comunes.length; mejor = p; mejorComunes = comunes; }
             });
             if (estricto && mejorPuntos < 2) return null;   // v3.10.92
-            return mejorPuntos ? mejor : null;
+            // v3.10.96: una sola palabra en común vale si es distintiva ("juralia"), no si es un
+            // nombre de pila ("maria", "jose"…): eso no es emparejar
+            if (mejorPuntos === 1 && FACT_NOMBRES_PILA.indexOf(mejorComunes[0]) > -1) return null;
+            if (!mejorPuntos) return null;
+            _factEmparejadoPor = 'nombre';
+            return mejor;
+        }
+        const FACT_NOMBRES_PILA = ('maria jose juan ana luis carlos antonio manuel francisco javier david daniel miguel rafael pedro pablo jorge alberto carmen laura marta lucia elena sara paula cristina isabel rosa nuria blanca soledad rosario belen sofia andrea julia angel alejandro fernando sergio ricardo enrique ramon vicente jesus ignacio raul oscar ruben victor alvaro adrian diego marcos mario gonzalo guillermo eduardo roberto emilio agustin ines irene alicia beatriz clara eva gloria lorena monica natalia patricia pilar raquel silvia teresa veronica victoria susana sandra olga nerea noelia lidia mercedes dolores josefa antonia francisca concepcion esther amparo montserrat rocio yolanda angela cecilia diana carolina gabriela jaime joaquin ernesto hugo ivan lorenzo martin nicolas rodrigo santiago tomas xavier ainhoa aitana ariadna celia claudia eugenia gema leticia lourdes macarena magdalena margarita marina matilde miriam nieves paloma rebeca sonia tania valeria vanesa').split(' ');
+        // v3.10.96: corregir a mano el nombre del emisor que leyó Claude (para proveedores de
+        // servicios es el nombre con el que se registra; para traductores manda el desplegable)
+        function factEditarNombre() {
+            if (!fact || !fact.proveedorFactura) return;
+            const actual = fact.proveedorFactura.nombre || '';
+            const v = window.prompt('Nombre del proveedor que emite la factura:', actual);
+            if (v === null) return;
+            const nuevo = String(v).trim(); if (!nuevo || nuevo === actual) return;
+            fact.proveedorFactura.nombre = nuevo;
+            if (fact.tipo === 'servicio') fact.proveedorNombre = '';   // se vuelve a deducir (por NIF o por el nombre nuevo)
+            factEvaluar(); factRender(); factRenderCola();
         }
         function factCambiarProveedor(nombre) {
             const p = factProveedoresUnicos().find(x => x.nombre === nombre) || null;
             fact.proveedor = p;
+            fact.emparejadoPor = p ? 'manual' : '';   // v3.10.96
             fact.tipo = p ? 'traductor' : 'servicio';   // v3.10.92
             if (p) factAliasGuardar(fact.proveedorFactura, p.nombre); else factAliasOlvidar(fact.proveedorFactura);   // v3.10.69
             const fin = () => { factEvaluar(); factRender(); factRenderCola(); };
@@ -14844,6 +15246,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factEvaluarTraductor() {
             const checks = []; const add = (nivel, texto) => checks.push({ nivel: nivel, texto: texto });
             const umbral = factUmbral();
+            // v3.10.96: si el traductor se dedujo (historial, parecido de nombre), que se vea y se confirme
+            if (fact.proveedor && fact.proveedorFactura && factNorm(fact.proveedor.nombre) !== factNorm(fact.proveedorFactura.nombre)) {
+                const por = String(fact.emparejadoPor || '');
+                if (/^historial:/.test(por)) add('info', 'Emisor "' + fact.proveedorFactura.nombre + '" asignado a ' + fact.proveedor.nombre + ' porque su factura ' + por.slice(10) + ' se registró así (mismo NIF/IBAN). Si no es correcto, cámbialo en el desplegable');
+                else if (por === 'nombre') add('warn', 'Emisor "' + fact.proveedorFactura.nombre + '" asignado a ' + fact.proveedor.nombre + ' por parecido de nombre: confírmalo en el desplegable');
+                else if (por === 'alias') add('info', 'Emisor "' + fact.proveedorFactura.nombre + '" = ' + fact.proveedor.nombre + ' (lo elegiste así otra vez)');
+            }
             const hist = _factHistorial || { facturas: [], lineas: [] };
             const prov = fact.proveedor ? fact.proveedor.nombre : '';
             // --- líneas: pedidos repetidos dentro de la factura se funden ---
@@ -15154,6 +15563,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         // ---------- 5) pintar ----------
         function factRender() {
             const panel = document.getElementById('factPanel'); if (!panel) return;
+            const bn = document.getElementById('factNueva'); if (bn) bn.classList.toggle('hidden', !fact && !factCola.length);
             if (!fact) { panel.classList.add('hidden'); panel.innerHTML = ''; const d = document.getElementById('factDropNombre'); if (d) d.textContent = ''; return; }
             panel.classList.remove('hidden');
             const dn = document.getElementById('factDropNombre'); if (dn) dn.innerHTML = '<b>' + escapeHtml(fact.archivo.nombre) + '</b> (' + Math.round(fact.archivo.size / 1024) + ' KB)' + (fact.archivo.esDocx ? ' · ' + factTipoOrigen(fact.archivo.nombre) + ' convertido a PDF' : '') + (fact.fase === 'lista' ? ' · leída ✔' : '');
@@ -15165,7 +15575,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             if (fact.tipo === 'servicio') {   // v3.10.92: mensajería, hosting, SEO, software…
                 const s = fact.servicio || {}, mon = fact.moneda, eur = v => factImporte(v, mon), n = fact.lineas.length;
                 let h = '<div class="fact-cab">' +
-                    '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(fact.proveedorNombre || pf.nombre || '(proveedor sin nombre)') + ' <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + (fact.pais ? '· ' + escapeHtml(fact.pais) + ' ' : '') + '· </span>' + provSel + ' ' + ib('No está en la pestaña Traductores, así que no se comprueba contra pedidos sino contra sus facturas anteriores registradas aquí. Si en realidad es un traductor, elígelo en el desplegable.') + '</div>' +
+                    '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(fact.proveedorNombre || pf.nombre || '(proveedor sin nombre)') + ' <a href="#" onclick="factEditarNombre(); return false;" title="Corregir el nombre del proveedor" style="font-size:.85rem;font-weight:normal;text-decoration:none;">✏️</a> <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + (fact.pais ? '· ' + escapeHtml(fact.pais) + ' ' : '') + '· </span>' + provSel + ' ' + ib('No está en la pestaña Traductores, así que no se comprueba contra pedidos sino contra sus facturas anteriores registradas aquí. Si en realidad es un traductor, elígelo en el desplegable.') + '</div>' +
                     '<div style="color:#475569;margin-top:6px;">Factura <b>' + escapeHtml(fact.numero || '?') + '</b> · emitida el <b>' + factFecha(fact.fecha) + '</b> · ' + n + (fact.esEnvios ? (n === 1 ? ' envío' : ' envíos') : (n === 1 ? ' concepto' : ' conceptos')) + ' · <b>Total ' + eur(fact.total) + '</b> · ' + (fact.ivaPct ? 'IVA ' + String(fact.ivaPct).replace('.', ',') + ' % (' + eur(fact.iva) + ')' : 'sin IVA') + (fact.retencion ? ' · retención ' + eur(fact.retencion) : '') + (fact.periodo && fact.periodo.desde ? ' · periodo ' + factFecha(fact.periodo.desde) + ' → ' + factFecha(fact.periodo.hasta) : '') + (pf.iban ? ' · cuenta …' + escapeHtml(pf.iban.slice(-4)) : '') + '</div></div>' +
                     '<div style="text-align:right;"><div style="font-size:.78rem;color:#64748b;font-weight:600;">RESULTADO</div><div style="font-size:1.05rem;font-weight:800;color:' + resColor + ';">' + escapeHtml(fact.resultado.texto) + '</div>' +
                     '<div style="font-size:.85rem;color:#475569;">' + (s.historialTexto ? 'anteriores: ' + escapeHtml(s.historialTexto) : 'sin facturas anteriores registradas') + '</div></div></div>';
@@ -15176,7 +15586,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 return;
             }
             let html = '<div class="fact-cab">' +
-                '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(pf.nombre || '(proveedor sin nombre)') + ' <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + '· en Traductores: </span>' + provSel + '</div>' +
+                '<div><div style="font-size:1.1rem;font-weight:700;color:#0f172a;">' + escapeHtml(pf.nombre || '(proveedor sin nombre)') + ' <a href="#" onclick="factEditarNombre(); return false;" title="Corregir el nombre del emisor" style="font-size:.85rem;font-weight:normal;text-decoration:none;">✏️</a> <span style="font-weight:normal;color:#64748b;font-size:.9rem;">' + (pf.nif ? '· NIF ' + escapeHtml(pf.nif) + ' ' : '') + '· en Traductores: </span>' + provSel + '</div>' +
                 '<div style="color:#475569;margin-top:6px;">Factura <b>' + escapeHtml(fact.numero || '?') + '</b> · emitida el <b>' + factFecha(fact.fecha) + '</b> · ' + fact.lineas.length + ' línea' + (fact.lineas.length === 1 ? '' : 's') + ' · <b>Total ' + factEur(fact.total) + '</b> · IVA ' + factEur(fact.iva) + (fact.retencion ? ' · retención ' + factEur(fact.retencion) : '') + (pf.iban ? ' · IBAN ' + escapeHtml(pf.iban.slice(0, 4) + ' **** ' + pf.iban.slice(-4)) : '') + '</div></div>' +
                 '<div style="text-align:right;"><div style="font-size:.78rem;color:#64748b;font-weight:600;">RESULTADO</div><div style="font-size:1.05rem;font-weight:800;color:' + resColor + ';">' + escapeHtml(fact.resultado.texto) + '</div>' +
                 '<div style="font-size:.85rem;color:#475569;">a pagar según factura: <b>' + factEur(t.aPagar) + '</b>' + (t.sinErrores !== t.proveedor ? ' · sin las líneas en rojo: <b>' + factEur(t.sinErrores) + '</b>' : '') + '</div></div></div>';
