@@ -741,6 +741,7 @@
         .contacted-list { gap:4px; }
         .ct-row { display:flex; align-items:center; gap:8px; padding:5px 10px; border:1px solid var(--border-color); border-radius:8px; background:#fff; font-size:0.84rem; transition:border-color .15s; }
         .ct-row:hover { border-color:var(--tradutema-blue-dark); }
+        .ct-row.propio { background:#f8fafc; }   /* v3.11.1: traductor propio */
         .ct-row.chosen { border-color:var(--accent-green); background:rgba(46,204,113,0.08); }
         .ct-row .contacted-radio { width:16px; height:16px; margin:0; cursor:pointer; }
         .ct-row.chosen .contacted-radio { border-color:var(--accent-green); }
@@ -901,17 +902,28 @@
                 Si los archivos pesan más en total, no se intenta la subida: se crea la carpeta y se te da el enlace para arrastrarlos a Drive directamente.
             </div>
 
-            <!-- v3.10.58: recuento de palabras en el navegador -->
+            <!-- v3.11.0: motor de recuento (Vision + Haiku / Claude con la imagen / servidor) -->
             <label style="display:block; font-size:0.82rem; color:#475569; margin-top:14px; margin-bottom:4px;">
-                🤖 Recuento de palabras en el navegador (PC)
+                🔢 Recuento de palabras (PC)
             </label>
-            <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:#1e293b;margin:4px 0 8px;cursor:pointer;">
-                <input type="checkbox" id="navCountEnabled" style="width:18px;height:18px;"> Contar en este navegador en vez de en Apps Script <span style="color:#16a34a;font-weight:600;">(rápido: sin iLovePDF ni límite de 6 min)</span>
-            </label>
-            <label for="claudeApiKey" style="display:block; font-size:0.82rem; color:#475569; margin-top:6px; margin-bottom:4px;">Clave API de Claude (console.anthropic.com)</label>
+            <div style="display:flex;flex-direction:column;gap:7px;margin:4px 0 10px;font-size:0.85rem;color:#1e293b;">
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoVision" value="vision" style="width:17px;height:17px;margin-top:1px;"><span><b>Google Vision (OCR) + Haiku para el idioma</b> <span style="color:#16a34a;font-weight:600;">recomendado</span><br><span style="color:#64748b;font-size:0.8rem;">~5–10 s por cada 10 páginas · cuenta solo el idioma origen · las páginas que el OCR no sabe leer (manuscritos) van a Claude con la imagen</span></span></label>
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoClaude" value="claude" style="width:17px;height:17px;margin-top:1px;"><span>Claude con la imagen (transcripción)<br><span style="color:#64748b;font-size:0.8rem;">lento (2–3 min por cada 10 páginas) · solo para documentos manuscritos</span></span></label>
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoServidor" value="servidor" style="width:17px;height:17px;margin-top:1px;"><span>Servidor (Apps Script)<br><span style="color:#64748b;font-size:0.8rem;">sin claves · como hasta 3.10.57 (iLovePDF, 6 min) · el móvil usa siempre este</span></span></label>
+            </div>
+            <label for="visionApiKey" style="display:block; font-size:0.82rem; color:#475569; margin-top:6px; margin-bottom:4px;">Clave API de Google Cloud Vision (console.cloud.google.com → APIs y servicios → Credenciales)</label>
+            <input type="password" id="visionApiKey" class="config-input" placeholder="AIza…" autocomplete="off" style="max-width:520px;">
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">
+                Se guarda solo en este navegador. Restríngela a esta web y a la Cloud Vision API. 1.000 páginas al mes gratis; después 1,50 $ por cada 1.000. Los documentos se procesan en servidores de la UE y no se almacenan.
+            </div>
+            <div style="display:flex;gap:14px;margin-top:8px;font-size:0.82rem;color:#475569;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" onclick="probarClaveVision()" style="font-size:0.8rem;padding:5px 10px;">🔑 Probar clave</button>
+                <span id="visionKeyStatus"></span>
+            </div>
+            <label for="claudeApiKey" style="display:block; font-size:0.82rem; color:#475569; margin-top:12px; margin-bottom:4px;">Clave API de Claude (console.anthropic.com)</label>
             <input type="password" id="claudeApiKey" class="config-input" placeholder="sk-ant-api03-…" autocomplete="off" style="max-width:520px;">
             <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">
-                La clave se guarda solo en este navegador (como la URL del API) y se usa para llamar a Claude directamente: sin iLovePDF, sin el límite de 6 min de Apps Script y sin respuestas perdidas. La pestaña debe seguir abierta mientras cuenta (puedes hacer otros presupuestos). Sin clave, o en el móvil, se cuenta en el servidor como hasta ahora.
+                Con Vision, Claude (Haiku) solo decide el idioma de cada línea (2–3 s por documento) y lee con la imagen las páginas que el OCR no entiende. Se guarda solo en este navegador. La pestaña debe seguir abierta mientras cuenta (puedes hacer otros presupuestos).
             </div>
             <div style="display:flex;gap:14px;margin-top:8px;font-size:0.82rem;color:#475569;align-items:center;flex-wrap:wrap;">
                 <span>Páginas en paralelo: <input type="number" id="navCountParallel" value="8" min="1" max="16" step="1" style="width:64px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;"></span>
@@ -1929,8 +1941,8 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.10.98';
-        const HTML_DATE = '03/12/2026';
+        const HTML_VERSION = '3.11.1';
+        const HTML_DATE = '08/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -2098,10 +2110,12 @@
                 try { localStorage.setItem('tradutema_upload_max_mb', String(mMb)); } catch (e) {}
             }
 
-            // v3.10.58: recuento en el navegador (clave de Claude, paralelismo)
+            // v3.10.58: recuento en el navegador (clave de Claude, paralelismo) · v3.11.0: motor y clave de Vision
             try {
-                const chk = document.getElementById('navCountEnabled');
-                if (chk) localStorage.setItem('tradutema_nav_count', chk.checked ? '1' : '0');
+                const motor = (document.querySelector('input[name="motorRecuento"]:checked') || {}).value;
+                if (motor === 'vision' || motor === 'claude' || motor === 'servidor') { localStorage.setItem('tradutema_motor_recuento', motor); localStorage.setItem('tradutema_nav_count', motor === 'servidor' ? '0' : '1'); }
+                const vEl = document.getElementById('visionApiKey');
+                if (vEl) { const v = (vEl.value || '').trim(); if (v) localStorage.setItem('tradutema_vision_key', v); else localStorage.removeItem('tradutema_vision_key'); }
                 const kEl = document.getElementById('claudeApiKey');
                 if (kEl) { const k = (kEl.value || '').trim(); if (k) localStorage.setItem('tradutema_claude_key', k); else localStorage.removeItem('tradutema_claude_key'); }
                 const pEl = document.getElementById('navCountParallel');
@@ -2121,7 +2135,10 @@
             document.getElementById('apiUrl').value = apiUrl;
             // v3.10.58: recuento en el navegador
             try {
-                const chk = document.getElementById('navCountEnabled'); if (chk) chk.checked = navCountEnabled();
+                const motor = motorRecuento();
+                const rEl = document.getElementById('motorRecuento' + motor.charAt(0).toUpperCase() + motor.slice(1)); if (rEl) rEl.checked = true;
+                const vEl = document.getElementById('visionApiKey'); if (vEl) vEl.value = visionKey();
+                const vSt = document.getElementById('visionKeyStatus'); if (vSt) vSt.textContent = '';
                 const kEl = document.getElementById('claudeApiKey'); if (kEl) kEl.value = navCountKey();
                 const pEl = document.getElementById('navCountParallel'); if (pEl) pEl.value = navCountParallel();
                 const st = document.getElementById('navCountKeyStatus'); if (st) st.textContent = '';
@@ -6697,12 +6714,8 @@
                 
                 // Mostrar sección de traductores contactados si hay proveedores
                 const contactedSection = document.getElementById('contactedProvidersSection');
-                if (hayTraductorDesignado()) {   // v3.10.76: también con el traductor propio
-                    contactedSection.classList.remove('hidden');
-                    renderContactedProviders();
-                } else {
-                    contactedSection.classList.add('hidden');
-                }
+                contactedSection.classList.remove('hidden');   // v3.11.1: el traductor propio siempre está en la lista
+                renderContactedProviders();
                 
                 // Actualizar mensaje de cliente
                 updateClientMessage();
@@ -7702,7 +7715,7 @@
                         pages: pagesShown,
                         wordsAuto: wordsAuto,
                         previewBtn: previewBtn,
-                        removeBtnHtml: `<button class="file-item-remove" onclick="removeDriveFile('${f.id}', ${i})" title="Eliminar de Drive" style="padding:2px 4px;">✕</button>`,
+                        removeBtnHtml: `<button class="file-item-remove" onclick="removeDriveFile('${String(f.id || '').replace(/['"\\]/g, '')}', ${i})" title="Quitar del presupuesto" style="padding:2px 4px;">✕</button>`,
                         pendingIdx: null,
                         inventario: _inventario
                     });
@@ -8098,29 +8111,52 @@
         // para que las llamadas existentes (showCard, removeDriveFile,
         // syncPendingUploads) sigan funcionando sin tocar.
 
+        // v3.10.99: la fila puede venir sin id de Drive (lista reconstruida nada más subir, o
+        // modo local antes de que Drive Desktop sincronice): se busca en Drive por nombre, en
+        // modo local se borra de la carpeta local, y si no está en ningún sitio se explica.
         async function removeDriveFile(fileId, index) {
-            if (!confirm('¿Eliminar este archivo de la carpeta de Drive?')) return;
-            // Capturar nombre antes de borrar (para recomputar el análisis)
-            const removed = (budgetData.folderFiles || []).find(f => f.id === fileId);
-            const removedName = removed ? removed.name : '';
+            fileId = (fileId && fileId !== 'undefined' && fileId !== 'null') ? String(fileId) : '';
+            const lista = budgetData.folderFiles || [];
+            const entrada = (fileId && lista.find(f => f.id === fileId)) || lista[index] || null;
+            const removedName = entrada ? entrada.name : '';
+            if (!confirm('¿Quitar ' + (removedName ? '"' + removedName + '"' : 'este archivo') + ' del presupuesto? Se elimina de la carpeta (Drive y local).')) return;
             showStatus('Eliminando archivo...', 'loading');
             try {
-                const data = await apiPost({ action: 'removeFileFromFolder', fileId: fileId });
-                if (data.success) {
-                    budgetData.folderFiles = budgetData.folderFiles.filter(f => f.id !== fileId);
-                    // v3.7.19: limpiar settings asociadas al archivo eliminado
-                    if (budgetData.fileSettings && removedName && budgetData.fileSettings[removedName]) {
-                        delete budgetData.fileSettings[removedName];
-                    }
-                    if (window.openSettingsPanels && removedName) {
-                        window.openSettingsPanels.delete('d' + removedName);
-                    }
-                    renderFolderFiles();
-                    if (removedName) recomputeAnalysisAfterRemoval(removedName);
-                    hideStatus();
-                } else {
-                    showStatus('Error: ' + data.error, 'error');
+                let id = fileId || (entrada && entrada.id) || '';
+                if (!id && budgetData.folderId && removedName) {
+                    try {
+                        const fr = await apiPost({ action: 'listFolderFiles', folderId: budgetData.folderId }, { retry: false });
+                        const hit = fr && fr.success && (fr.files || []).find(f => f.name === removedName);
+                        if (hit && hit.id) id = hit.id;
+                    } catch (e) { console.warn('listFolderFiles para borrar:', e); }
                 }
+                // modo local: el archivo está (también) en la carpeta local; Drive Desktop propaga el borrado
+                let borradoLocal = false;
+                if (removedName) {
+                    let fh = null; try { fh = await handleLocalDelPresupuesto(false); } catch (e) { fh = null; }
+                    if (fh && typeof fh.removeEntry === 'function') {
+                        try { await fh.removeEntry(removedName); borradoLocal = true; }
+                        catch (e) { if (!e || e.name !== 'NotFoundError') console.warn('removeEntry:', e); }
+                    }
+                }
+                if (id) {
+                    const data = await apiPost({ action: 'removeFileFromFolder', fileId: id });
+                    if (!data.success && !borradoLocal) { showStatus('Error: ' + data.error, 'error'); return; }
+                } else if (!borradoLocal) {
+                    showStatus('"' + removedName + '" todavía no aparece en Drive (se está sincronizando). Espera un momento y pulsa 🔄 Actualizar desde Drive, o bórralo desde la carpeta.', 'error');
+                    return;
+                }
+                budgetData.folderFiles = lista.filter(f => f !== entrada && !(id && f.id === id));
+                // v3.7.19: limpiar settings asociadas al archivo eliminado
+                if (budgetData.fileSettings && removedName && budgetData.fileSettings[removedName]) {
+                    delete budgetData.fileSettings[removedName];
+                }
+                if (window.openSettingsPanels && removedName) {
+                    window.openSettingsPanels.delete('d' + removedName);
+                }
+                renderFolderFiles();
+                if (removedName) recomputeAnalysisAfterRemoval(removedName);
+                hideStatus();
             } catch(e) {
                 showStatus('Error: ' + e.message, 'error');
             }
@@ -8935,6 +8971,7 @@
         // carriles y tienen que seguir diciéndolo.
         const COUNT_METHOD_LABELS = {
             claude: { label: '🤖 Claude',              nota: 'solo idioma origen' },
+            vision: { label: '📷 Google Vision + Haiku', nota: 'solo idioma origen' },   // v3.11.0
             text:   { label: '⚡ Extracción de texto', nota: 'todas las palabras' },
             ocr:    { label: '📷 OCR de Google',       nota: 'todas las palabras' },
             mixto:  { label: '🔀 Mixto',               nota: 'criterios distintos por archivo' }
@@ -8945,7 +8982,7 @@
         // Etiqueta legible del método, para el log, el banner y _RECUENTO.txt.
         function countMethodLabel(m, sourceLang) {
             const info = COUNT_METHOD_LABELS[m] || COUNT_METHOD_LABELS.claude;
-            if ((m || 'claude') === 'claude' && sourceLang) return info.label + ' (solo ' + sourceLang + ')';
+            if (((m || 'claude') === 'claude' || m === 'vision') && sourceLang) return info.label + ' (solo ' + sourceLang + ')';
             return info.label + ' (' + info.nota + ')';
         }
 
@@ -10300,13 +10337,15 @@
             maxImageBytes: 4 * 1048576
         };
         function navCountKey() { try { return (localStorage.getItem('tradutema_claude_key') || '').trim(); } catch (e) { return ''; } }
+        // v3.11.0: según el motor elegido en Ajustes (Vision necesita su clave; Claude, la suya)
         function navCountEnabled() {
-            try { const v = localStorage.getItem('tradutema_nav_count'); return v === null ? !!navCountKey() : v === '1'; } catch (e) { return false; }
+            const m = motorRecuento();
+            return m === 'vision' ? !!visionKey() : (m === 'claude' ? !!navCountKey() : false);
         }
         function navCountParallel() {
             try { const n = parseInt(localStorage.getItem('tradutema_nav_parallel'), 10); return (n >= 1 && n <= 16) ? n : 8; } catch (e) { return 8; }
         }
-        function navCountDisponible() { return navCountEnabled() && !!navCountKey() && typeof fetch === 'function'; }
+        function navCountDisponible() { return navCountEnabled() && typeof fetch === 'function'; }
         // v3.10.91: una sola puerta a la API de Claude. Si el modelo pedido ya no existe
         // (HTTP 404 not_found_error), prueba el siguiente de MODELOS_CLAUDE con el mismo
         // cuerpo y deja ese como modelo de la sesión. El resto de códigos se devuelven tal cual.
@@ -10619,6 +10658,12 @@
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(canvas, 0, 0, c.width, c.height);
             return c;
         }
+        function _escalarCanvas(canvas, k) {
+            const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
+            const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(canvas, 0, 0, c.width, c.height);
+            return c;
+        }
         async function _miniaturaB64(canvas) {
             const k = Math.min(1, PREP.miniaturaPx / Math.max(canvas.width, canvas.height));
             const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
@@ -10681,9 +10726,18 @@
         // Termina UNA página ya renderizada (canvas a 1568 px, análisis hecho) → entrada de `pages`.
         // render2x: devuelve el mismo contenido a doble resolución (para las partes), o null si la
         // imagen de origen no da para más. giroClaude: grados según Haiku, o null si no se pudo preguntar.
-        async function _terminarPagina(canvas, an, base, render2x, giroClaude) {
+        async function _terminarPagina(canvas, an, base, render2x, giroClaude, motor) {
             const prep = { enBlanco: false, giro: 0, giroPor: '', partes: 1, corteLimpio: true, modo: 'imagen', xAltura: an.xAltura, oscuro: Math.round(an.oscuro * 10000) / 100 };
             let giro = 0;
+            if (motor === 'vision') {   // v3.11.0: al OCR le vale la página entera; se endereza solo si la heurística está segura
+                if (an.seguro) { giro = giroHeuristico(an); if (giro) prep.giroPor = 'heurística'; }
+                prep.giro = giro;
+                const cv = giro ? girarCanvas(canvas, giro) : canvas;
+                const img = await _canvasAJpegB64(cv);
+                const px = cv.width + 'x' + cv.height;
+                if (cv !== canvas) { cv.width = 1; cv.height = 1; }
+                return Object.assign({}, base, { prep: prep, partes: [{ mediaType: 'image/jpeg', data: img.data, sizeBytes: img.bytes, px: px, parte: 0, de: 1 }], sizeBytes: img.bytes, px: px });
+            }
             const hayClaude = giroClaude !== null && giroClaude !== undefined;
             // la heurística manda si no hay Haiku, o si está segura de que Haiku se equivoca de eje
             if (!hayClaude || (an.seguro && ((giroClaude % 180) === 90) !== an.deLado)) {
@@ -10721,10 +10775,13 @@
         }
         // files: [{ name, type, content? (base64), bytes? (ArrayBuffer/Uint8Array), pagesFilter?, instructions? }]
         // → { pages: [{ fileName, pageNum, totalPagesInFile, fileInstructions, prep, partes:[{mediaType,data,…}] | texto }], prepErrors, noSoportados, resumen }
-        async function prepararPaginasNavegador(files, fileSettings, onProgress) {
+        async function prepararPaginasNavegador(files, fileSettings, onProgress, opts) {
             await loadPdfJs();
+            opts = opts || {};
+            const motor = opts.motor === 'vision' ? 'vision' : 'claude';
+            const escalaRender = motor === 'vision' ? VISION.escala : 1;   // v3.11.0: el OCR recibe ~200 ppp; el análisis sigue a 1568 px
             const pages = []; const prepErrors = []; const noSoportados = [];
-            const key = navCountKey();
+            const key = motor === 'vision' ? '' : navCountKey();   // en modo OCR no se pregunta la orientación a Haiku
             // las páginas con imagen esperan en un lote de 4: una sola pregunta de orientación a Haiku por lote
             const lote = [];
             const terminarLote = async () => {
@@ -10736,7 +10793,7 @@
                 }
                 for (let j = 0; j < lote.length; j++) {
                     const x = lote[j];
-                    pages[x.idx] = await _terminarPagina(x.canvas, x.an, x.base, x.render2x, giros ? giros[j] : null);
+                    pages[x.idx] = await _terminarPagina(x.canvas, x.an, x.base, x.render2x, giros ? giros[j] : null, motor);
                     x.canvas.width = 1; x.canvas.height = 1;
                     if (x.fin) { try { x.fin(); } catch (e) {} }
                     if (onProgress) onProgress(pages.filter(Boolean).length, x.base.fileName, x.base.pageNum, x.base.totalPagesInFile);
@@ -10744,7 +10801,9 @@
                 lote.length = 0;
             };
             const encolar = async (canvas, base, render2x, fin) => {
-                const an = analizarCanvas(canvas);
+                let an;
+                if (escalaRender !== 1) { const c1 = _escalarCanvas(canvas, 1 / escalaRender); an = analizarCanvas(c1); c1.width = 1; c1.height = 1; }
+                else an = analizarCanvas(canvas);
                 if (an.enBlanco) {   // reverso en blanco: no va a Claude
                     pages.push(Object.assign({}, base, { prep: { enBlanco: true, giro: 0, giroPor: '', partes: 0, corteLimpio: true, modo: 'imagen', xAltura: 0, oscuro: Math.round(an.oscuro * 10000) / 100 }, partes: [], sizeBytes: 0, px: 'en blanco' }));
                     canvas.width = 1; canvas.height = 1;
@@ -10754,7 +10813,7 @@
                 }
                 const idx = pages.length; pages.push(null);
                 lote.push({ idx: idx, canvas: canvas, an: an, base: base, render2x: render2x, fin: fin });
-                if (lote.length >= PREP.lote) await terminarLote();
+                if (lote.length >= PREP.lote || motor === 'vision') await terminarLote();
             };
             const renderPagina = async (page, escala) => {
                 const vp0 = page.getViewport({ scale: 1 });
@@ -10790,8 +10849,8 @@
                                 if (onProgress) onProgress(pages.filter(Boolean).length, name, i, n);
                                 continue;
                             }
-                            const canvas = await renderPagina(page, 1);
-                            await encolar(canvas, base, () => renderPagina(page, PREP.partesEscala), () => { try { page.cleanup(); } catch (e) {} });
+                            const canvas = await renderPagina(page, escalaRender);
+                            await encolar(canvas, base, motor === 'vision' ? null : () => renderPagina(page, PREP.partesEscala), () => { try { page.cleanup(); } catch (e) {} });
                         }
                         await terminarLote();
                         try { await doc.destroy(); } catch (e) {}
@@ -10806,8 +10865,8 @@
                         };
                         const base = { fileName: name, pageNum: 1, fileInstructions: instr, totalPagesInFile: 1 };
                         // una foto pequeña no gana nada partiéndose: solo si tiene resolución de sobra
-                        const render2x = Math.max(bmp.width, bmp.height) >= PREP.imagenMinPxPartes ? (async () => dibujar(PREP.partesEscala)) : null;
-                        await encolar(dibujar(1), base, render2x, () => { try { bmp.close(); } catch (e) {} });
+                        const render2x = (motor !== 'vision' && Math.max(bmp.width, bmp.height) >= PREP.imagenMinPxPartes) ? (async () => dibujar(PREP.partesEscala)) : null;
+                        await encolar(dibujar(escalaRender), base, render2x, () => { try { bmp.close(); } catch (e) {} });
                     } else {
                         noSoportados.push(name + (mime ? ' (' + mime + ')' : ''));
                     }
@@ -10914,7 +10973,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     return { ok: true, words: 0, text: '', sinTextoOrigen: true, otrosIdiomas: otrosIdiomas };
                 }
                 if (!text) return { ok: false, errorMsg: 'Modelo devolvió texto vacío', vacio: true };
-                return { ok: true, words: countWordsLikeWordFront(text), text: text, otrosIdiomas: otrosIdiomas };
+                return { ok: true, words: tokensContables(text).length, text: text, otrosIdiomas: otrosIdiomas };   // v3.11.0: sin "|" ni signos sueltos
             } catch (e) {
                 return { ok: false, errorMsg: 'Parse error: ' + e.message };
             }
@@ -11031,7 +11090,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         }
 
         // ---------- 4. agregación por archivo (como countWordsParallel) ----------
-        function agregarResultadosNavegador(pages, results, prepErrors) {
+        function agregarResultadosNavegador(pages, results, prepErrors, metodo) {
             const byFile = {};
             pages.forEach((src, idx) => {
                 const r = results[idx]; if (!r) return;
@@ -11058,8 +11117,358 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 totalPages: analysis.reduce((s, f) => s + (f.pages || 0), 0),
                 failedPages: failedPages, otrosIdiomas: acc, paginasOtroIdioma: paginasOtro,
                 paginasEnBlanco: prepResumen.enBlanco, preparacion: prepResumen,
-                countMethodUsed: 'claude', _perf: results._perf, navegador: true
+                countMethodUsed: metodo || 'claude', _perf: results._perf, navegador: true
             };
+        }
+
+        // ---------- 6. Motor Google Vision (OCR) + Haiku (idioma) — v3.11.0 ----------
+        // El OCR lee (rápido y exacto en lo impreso), Haiku solo decide el idioma de cada línea
+        // (salida mínima: las excepciones), la app cuenta. Las páginas que el OCR no sabe leer
+        // (manuscritos, sellos) van a Claude con la imagen (carril de 3.10.98). Caso real:
+        // Releve_note_LicenFR.pdf tardaba 3 min por transcripción y perdía páginas; el expediente
+        // TITOL-SUPERIOR-I-MASTER-CELLO.pdf (11 págs, FR|EN a dos columnas) valida el reparto.
+        const VISION = {
+            endpoints: ['https://eu-vision.googleapis.com/v1/images:annotate', 'https://vision.googleapis.com/v1/images:annotate'],   // primero la UE
+            escala: 1.5,                  // render para el OCR: 1568 × 1,5 ≈ 200 ppp en A4 (el carril Claude sigue a 1568)
+            lineasPorLlamada: 350,        // líneas por llamada a Haiku (clasificación de idioma); varias en paralelo
+            modelIdioma: 'claude-haiku-4-5-20251001',
+            maxTokensIdioma: 2000,
+            minPalabrasOCR: 3,            // página con tinta y menos palabras que esto → ilegible para el OCR → Claude con la imagen
+            maxReintentos: 2,
+            paralelo: 8
+        };
+        const IDIOMA_CODIGO = { 'Francés': 'fr', 'Español': 'es', 'Inglés': 'en', 'Portugués': 'pt', 'Alemán': 'de', 'Italiano': 'it', 'Árabe': 'ar', 'Ruso': 'ru', 'Ucraniano': 'uk', 'Chino': 'zh', 'Catalán': 'ca', 'Neerlandés': 'nl', 'Holandés': 'nl', 'Rumano': 'ro', 'Polaco': 'pl', 'Griego': 'el', 'Turco': 'tr', 'Japonés': 'ja', 'Gallego': 'gl', 'Euskera': 'eu', 'Vasco': 'eu', 'Latín': 'la', 'Búlgaro': 'bg', 'Checo': 'cs', 'Húngaro': 'hu', 'Sueco': 'sv', 'Danés': 'da', 'Noruego': 'no', 'Finés': 'fi', 'Finlandés': 'fi', 'Hebreo': 'he', 'Persa': 'fa', 'Urdu': 'ur', 'Hindi': 'hi', 'Bengalí': 'bn', 'Coreano': 'ko', 'Vietnamita': 'vi', 'Tailandés': 'th', 'Lituano': 'lt', 'Letón': 'lv', 'Estonio': 'et', 'Eslovaco': 'sk', 'Esloveno': 'sl', 'Croata': 'hr', 'Serbio': 'sr', 'Albanés': 'sq', 'Georgiano': 'ka', 'Armenio': 'hy', 'Tagalo': 'tl', 'Indonesio': 'id', 'Malayo': 'ms', 'Suajili': 'sw', 'Amárico': 'am', 'Tigriña': 'ti', 'Wólof': 'wo' };
+        const CODIGO_IDIOMA = (() => { const o = { 'zh-Hans': 'Chino', 'zh-Hant': 'Chino', 'zh-TW': 'Chino', 'zh-CN': 'Chino', 'pt-BR': 'Portugués', 'pt-PT': 'Portugués', 'und': 'otro idioma' }; Object.keys(IDIOMA_CODIGO).forEach(n => { if (!o[IDIOMA_CODIGO[n]]) o[IDIOMA_CODIGO[n]] = n; }); return o; })();
+        function codigoDeIdioma(nombre) { const n = String(nombre || '').trim(); return IDIOMA_CODIGO[n] || IDIOMA_CODIGO[n.charAt(0).toUpperCase() + n.slice(1).toLowerCase()] || ''; }
+        function nombreDeCodigo(c) { c = String(c || ''); return CODIGO_IDIOMA[c] || CODIGO_IDIOMA[c.split('-')[0]] || (c ? c : 'otro idioma'); }
+
+        // ---- ajustes: motor y clave ----
+        function visionKey() { try { return (localStorage.getItem('tradutema_vision_key') || '').trim(); } catch (e) { return ''; } }
+        // 'vision' | 'claude' | 'servidor'. Sin ajuste guardado: Vision si hay clave de Vision; si no, lo que
+        // había antes (casilla "contar en este navegador" + clave de Claude); si no, servidor.
+        function motorRecuento() {
+            try {
+                const m = localStorage.getItem('tradutema_motor_recuento');
+                if (m === 'vision' || m === 'claude' || m === 'servidor') return m;
+                if (visionKey()) return 'vision';
+                const v = localStorage.getItem('tradutema_nav_count');
+                return (v === '1' || (v === null && navCountKey())) ? 'claude' : 'servidor';
+            } catch (e) { return 'servidor'; }
+        }
+        function motorRecuentoLabel(m) { return m === 'vision' ? 'Google Vision + Haiku' : (m === 'claude' ? 'Claude con la imagen' : 'servidor (Apps Script)'); }
+
+        // ---- llamada a Vision (una imagen) → { ok, anotacion } | { ok:false, httpCode, errorMsg } ----
+        async function _visionAnotar(b64, key, signal) {
+            const body = JSON.stringify({ requests: [{ image: { content: b64 }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }] });
+            let ultimo = null;
+            for (let e = 0; e < VISION.endpoints.length; e++) {
+                let resp;
+                try {
+                    resp = await fetch(VISION.endpoints[e] + '?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: signal });
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return { ok: false, httpCode: 0, errorMsg: 'Detenido por el usuario' };
+                    ultimo = { ok: false, httpCode: 0, errorMsg: 'red: ' + ((err && err.message) || err) }; continue;   // endpoint inalcanzable → el siguiente
+                }
+                const txt = await resp.text();
+                let j = null; try { j = JSON.parse(txt); } catch (x) { j = null; }
+                if (resp.status === 404 && e < VISION.endpoints.length - 1) { ultimo = { ok: false, httpCode: 404, errorMsg: 'HTTP 404 en ' + VISION.endpoints[e] }; continue; }
+                if (resp.status !== 200) {
+                    const m = j && j.error && j.error.message ? j.error.message : txt.slice(0, 160);
+                    return { ok: false, httpCode: resp.status, errorMsg: 'HTTP ' + resp.status + (m ? ': ' + m : ''), referer: /referer|referrer/i.test(m) };
+                }
+                const r = j && j.responses && j.responses[0];
+                if (!r) return { ok: false, httpCode: 200, errorMsg: 'respuesta de Vision sin resultados' };
+                if (r.error) return { ok: false, httpCode: 200, errorMsg: 'Vision: ' + (r.error.message || 'error'), bad: true };
+                return { ok: true, anotacion: r.fullTextAnnotation || null };
+            }
+            return ultimo || { ok: false, httpCode: 0, errorMsg: 'sin respuesta de Vision' };
+        }
+        // Mensaje corto para el usuario según el fallo
+        function _visionMensaje(r) {
+            if (!r || r.ok) return '';
+            if (r.httpCode === 400 && /API key not valid|API_KEY_INVALID/i.test(r.errorMsg)) return 'Vision rechaza la clave (HTTP 400: API key not valid): revisa la clave en Ajustes';
+            if (r.httpCode === 403 && r.referer) return 'la clave de Vision no admite esta web (restricción de sitios web): añade ' + (location.origin || 'esta web') + '/* en Google Cloud → Credenciales';
+            if (r.httpCode === 403 && /not been used|is disabled|SERVICE_DISABLED/i.test(r.errorMsg)) return 'la Cloud Vision API no está habilitada en el proyecto de la clave (HTTP 403): APIs y servicios → Biblioteca → Cloud Vision API → Habilitar';
+            if (r.httpCode === 403 && /billing/i.test(r.errorMsg)) return 'el proyecto de Google Cloud no tiene facturación activa (HTTP 403)';
+            if (r.httpCode === 429) return 'Vision: límite de peticiones (HTTP 429); se reintenta';
+            return 'Vision: ' + r.errorMsg;
+        }
+
+        // ---- líneas a partir de la anotación de Vision ----
+        // → [{ texto, palabras:[tokens], idioma:'fr'|'en'|…|'', conf }]; las palabras partidas con guion al final
+        // de línea (HYPHEN) se vuelven a juntar, y las palabras pegadas (sin SPACE entre símbolos) también.
+        function _lineasDeAnotacion(an) {
+            const lineas = [];
+            if (!an || !Array.isArray(an.pages)) return lineas;
+            an.pages.forEach(pg => (pg.blocks || []).forEach(bl => (bl.paragraphs || []).forEach(par => {
+                let trozos = [], idiomas = {}, confs = [], guion = false;
+                const cerrar = (guionFinal) => {
+                    const texto = trozos.join('').replace(/\s+/g, ' ').trim();
+                    if (texto) {
+                        let idioma = '', mejor = 0; Object.keys(idiomas).forEach(k => { if (idiomas[k] > mejor) { mejor = idiomas[k]; idioma = k; } });
+                        const conf = confs.length ? confs.reduce((s, c) => s + c, 0) / confs.length : 1;
+                        const prev = lineas.length ? lineas[lineas.length - 1] : null;
+                        if (prev && prev.guion) {   // la línea anterior acabó en guion: la palabra sigue aquí → una sola línea
+                            prev.texto = prev.texto + texto; prev.guion = !!guionFinal;
+                        } else lineas.push({ texto: texto, idioma: idioma, conf: conf, guion: !!guionFinal });
+                    }
+                    trozos = []; idiomas = {}; confs = []; guion = false;
+                };
+                (par.words || []).forEach(w => {
+                    const syms = w.symbols || [];
+                    const txt = syms.map(s => s.text || '').join('');
+                    if (!txt) return;
+                    const dl = w.property && w.property.detectedLanguages && w.property.detectedLanguages[0];
+                    if (dl && dl.languageCode) idiomas[dl.languageCode] = (idiomas[dl.languageCode] || 0) + txt.length;
+                    if (typeof w.confidence === 'number') confs.push(w.confidence);
+                    const u = syms[syms.length - 1];
+                    const brk = u && u.property && u.property.detectedBreak && !u.property.detectedBreak.isPrefix ? u.property.detectedBreak.type : '';
+                    trozos.push(txt);
+                    if (brk === 'HYPHEN') { cerrar(true); }
+                    else if (brk === 'EOL_SURE_SPACE' || brk === 'LINE_BREAK') { cerrar(false); }
+                    else if (brk === 'SPACE' || brk === 'SURE_SPACE') { trozos.push(' '); }
+                });
+                cerrar(false);
+            })));
+            lineas.forEach(l => { delete l.guion; l.palabras = tokensContables(l.texto); });
+            return lineas;
+        }
+        // Tokens que cuentan como palabra: como Word (separados por espacios) pero sin los signos sueltos
+        // ("|", "—", "•") que un OCR o una transcripción de tabla dejan por el medio.
+        function tokensContables(texto) {
+            return String(texto || '').split(/[ \t\n\r\u00A0\u2000-\u200B\u2028\u2029]+/).filter(t => t && /[\p{L}\p{N}]/u.test(t));
+        }
+        const _normTok = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+        // ---- Haiku: idioma de cada línea (solo las excepciones) ----
+        function _promptIdiomaLineas(sourceLang, lineas, desde) {
+            const L = lineas.map((l, i) => (desde + i + 1) + ': ' + l.texto.slice(0, 220)).join('\n');
+            return 'Idioma origen: ' + sourceLang + '.\n' +
+                'Abajo van, numeradas, las líneas de texto de un documento leído por OCR. Solo cuentan las palabras en ' + sourceLang + '. ' +
+                'Por defecto toda línea se considera en ' + sourceLang + '; tu única tarea es señalar las EXCEPCIONES:\n' +
+                '- "otro": líneas escritas en OTRO idioma (versión paralela en otro idioma, columna o etiquetas traducidas, cabeceras en otro alfabeto). Admite rangos "12-18".\n' +
+                '- "mixtas": líneas que mezclan ' + sourceLang + ' con otro idioma (p. ej. "Nom / Name", "Fonction Capacity Directrice Director"): para cada una, las palabras que NO son ' + sourceLang + ', tal como aparecen.\n' +
+                '- "ruido": líneas sin palabras reales (restos de sellos, firmas, códigos de barras, basura del OCR).\n' +
+                'Reglas: nombres propios, cifras, fechas, códigos, direcciones, siglas y nombres de instituciones cuentan como ' + sourceLang + ' (no los señales), salvo cuando están dentro de una línea que es la versión en otro idioma. ' +
+                'Una línea en ' + sourceLang + ' con una palabra extranjera suelta se deja como está. Si no hay excepciones, devuelve las listas vacías.\n' +
+                'Responde SOLO con un JSON válido, sin comentarios ni texto alrededor, con esta forma exacta: {"otro":["3-9","14"],"mixtas":{"2":["Given","name(s)"]},"ruido":["40"]}\n\nLÍNEAS:\n' + L;
+        }
+        function _expandirIndices(lista, min, max) {
+            const out = new Set();
+            (Array.isArray(lista) ? lista : []).forEach(x => {
+                const s = String(x).trim(); const m = s.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+                if (m) { const a = parseInt(m[1], 10), b = parseInt(m[2], 10); for (let i = Math.min(a, b); i <= Math.max(a, b) && i - Math.min(a, b) < 5000; i++) if (i >= min && i <= max) out.add(i); }
+                else { const n = parseInt(s, 10); if (n >= min && n <= max) out.add(n); }
+            });
+            return out;
+        }
+        // lineas: [{texto}] de TODO el documento (índices globales) → { otro:Set(idx 0-based), mixtas:Map(idx → [palabras]), ruido:Set, porHaiku, llamadas, ms, error }
+        async function clasificarIdiomaLineas(lineas, sourceLang, key, opts) {
+            opts = opts || {};
+            const res = { otro: new Set(), mixtas: new Map(), ruido: new Set(), porHaiku: false, llamadas: 0, ms: 0, error: '' };
+            const t0 = performance.now();
+            if (!key || !lineas.length) { res.error = key ? '' : 'sin clave de Claude'; res.ms = Math.round(performance.now() - t0); return res; }
+            const trozos = [];
+            for (let i = 0; i < lineas.length; i += VISION.lineasPorLlamada) trozos.push({ desde: i, lineas: lineas.slice(i, i + VISION.lineasPorLlamada) });
+            let fallos = 0;
+            const uno = async (tz) => {
+                const prompt = _promptIdiomaLineas(sourceLang, tz.lineas, tz.desde);
+                for (let intento = 0; intento <= VISION.maxReintentos; intento++) {
+                    if (opts.detenido && opts.detenido()) return;
+                    res.llamadas++;
+                    let raw = '', status = 0;
+                    try {
+                        const body = { model: VISION.modelIdioma, max_tokens: VISION.maxTokensIdioma, messages: [{ role: 'user', content: [{ type: 'text', text: prompt + (intento ? '\n\nIMPORTANTE: responde únicamente con el objeto JSON.' : '') }] }] };
+                        const resp = await fetchClaude(key, body, opts.signal);
+                        status = resp.status; raw = await resp.text();
+                        if (status === 401 || status === 403) { res.error = 'clave de Claude rechazada (HTTP ' + status + ')'; return; }
+                        if (status !== 200) { if (intento < VISION.maxReintentos) { await new Promise(r => setTimeout(r, 1500 * (intento + 1))); continue; } break; }
+                    } catch (e) { if (e && e.name === 'AbortError') return; if (intento < VISION.maxReintentos) continue; break; }
+                    let j = null;
+                    try { const o = JSON.parse(raw); const t = (o.content || []).filter(c => c && c.type === 'text').map(c => c.text).join('\n'); j = factJsonDeRespuesta(t); } catch (e) { j = null; }
+                    if (!j || typeof j !== 'object') { if (intento < VISION.maxReintentos) continue; break; }
+                    const min = tz.desde + 1, max = tz.desde + tz.lineas.length;
+                    _expandirIndices(j.otro, min, max).forEach(n => res.otro.add(n - 1));
+                    _expandirIndices(j.ruido, min, max).forEach(n => res.ruido.add(n - 1));
+                    if (j.mixtas && typeof j.mixtas === 'object' && !Array.isArray(j.mixtas)) {
+                        Object.keys(j.mixtas).forEach(k => { const n = parseInt(k, 10); const ws = Array.isArray(j.mixtas[k]) ? j.mixtas[k].map(x => String(x)) : []; if (n >= min && n <= max && ws.length) res.mixtas.set(n - 1, ws); });
+                    }
+                    return true;
+                }
+                fallos++;
+            };
+            // hasta 4 trozos a la vez
+            let idx = 0; const workers = [];
+            for (let k = 0; k < Math.min(4, trozos.length); k++) workers.push((async () => { for (;;) { const i = idx++; if (i >= trozos.length || res.error) return; await uno(trozos[i]); } })());
+            await Promise.all(workers);
+            res.ms = Math.round(performance.now() - t0);
+            res.porHaiku = !res.error && fallos === 0;
+            if (fallos && !res.error) res.error = fallos + ' trozo(s) sin respuesta válida de Haiku';
+            return res;
+        }
+        // Respaldo sin Haiku: idioma detectado por Vision en cada línea (fiable con alfabetos distintos, flojo entre lenguas cercanas)
+        function _clasificarPorVision(lineas, sourceLang) {
+            const src = codigoDeIdioma(sourceLang);
+            const res = { otro: new Set(), mixtas: new Map(), ruido: new Set(), porHaiku: false, llamadas: 0, ms: 0, error: '' };
+            lineas.forEach((l, i) => { const c = (l.idioma || '').split('-')[0]; if (src && c && c !== 'und' && c !== src && l.palabras.length >= 2) res.otro.add(i); });
+            return res;
+        }
+
+        // ---- recuento de una página a partir de sus líneas y la clasificación ----
+        // → { words, text, otrosIdiomas:[{idioma, palabras}], ruido, lineasOrigen }
+        function contarLineasPagina(lineas, clasif, desde, sourceLang) {
+            let words = 0, ruido = 0, lineasOrigen = 0; const otros = {}; const textoLineas = [];
+            const src = codigoDeIdioma(sourceLang || '');
+            lineas.forEach((l, k) => {
+                const i = desde + k; const toks = l.palabras || tokensContables(l.texto);
+                if (clasif.ruido.has(i)) { ruido += toks.length; return; }
+                if (clasif.otro.has(i)) {   // el idioma lo dice Vision; si coincide con el origen (Haiku y Vision discrepan), "otro idioma"
+                    const c = (l.idioma || '').split('-')[0];
+                    const n = (c && c !== 'und' && c !== src) ? nombreDeCodigo(l.idioma) : 'otro idioma';
+                    otros[n] = (otros[n] || 0) + toks.length; return;
+                }
+                let n = toks.length;
+                const ajenas = clasif.mixtas.get(i);
+                if (ajenas && ajenas.length) {
+                    const bolsa = toks.map(_normTok); let quitadas = 0;
+                    ajenas.forEach(a => { const an = _normTok(a); if (!an) return; const j = bolsa.indexOf(an); if (j >= 0) { bolsa[j] = null; quitadas++; } });
+                    n -= quitadas;
+                    if (quitadas) otros['otro idioma'] = (otros['otro idioma'] || 0) + quitadas;
+                }
+                words += n; lineasOrigen++; textoLineas.push(l.texto);
+            });
+            return { words: words, text: textoLineas.join('\n'), otrosIdiomas: Object.keys(otros).map(k => ({ idioma: k, palabras: otros[k] })), ruido: ruido, lineasOrigen: lineasOrigen };
+        }
+
+        // ---- el carril entero: páginas preparadas → resultados por página (misma forma que contarPaginasNavegador) ----
+        async function contarPaginasVision(pages, sourceLang, internalComments, opts) {
+            opts = opts || {};
+            const key = visionKey(), keyClaude = navCountKey();
+            const paralelo = Math.max(1, Math.min(opts.paralelo || VISION.paralelo, pages.length || 1));
+            const results = new Array(pages.length);
+            const t0 = performance.now();
+            const stopSeqInicio = _stopSeq; const detenido = () => _stopSeq !== stopSeqInicio;
+            const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+            if (ctrl) { _fetchsActivos.add(ctrl); pintarBotonDetener(); }
+            const perPage = pages.map((p, i) => ({ idx: i, fileName: p.fileName, pageNum: p.pageNum, attempts: 0, ms: 0, prep: p.prep || null }));
+            const lineasPorPagina = new Array(pages.length);   // [{texto, palabras, idioma, conf}] o null (sin OCR)
+            const estado = new Array(pages.length);            // 'ocr' | 'texto' | 'blanco' | 'claude' | 'error'
+            let llamadasVision = 0, claveRechazada = null, siguiente = 0, hechas = 0, msOcr = 0;
+            try {
+                // 1) OCR (o capa de texto) por página, en paralelo
+                async function ocrPagina(i) {
+                    const p = pages[i], prep = p.prep || {};
+                    if (prep.enBlanco) { estado[i] = 'blanco'; lineasPorPagina[i] = []; return; }
+                    if (prep.modo === 'texto' && p.texto !== undefined) {
+                        estado[i] = 'texto';
+                        lineasPorPagina[i] = String(p.texto).split(/\r?\n/).map(t => t.trim()).filter(Boolean).map(t => ({ texto: t, idioma: '', conf: 1, palabras: tokensContables(t) }));
+                        return;
+                    }
+                    const parte = (p.partes || [])[0];
+                    if (!parte || !parte.data) { estado[i] = 'error'; perPage[i].finalError = 'página sin imagen preparada'; return; }
+                    let r = null;
+                    for (let intento = 0; intento <= VISION.maxReintentos; intento++) {
+                        if (detenido() || claveRechazada) break;
+                        if (intento) await new Promise(res => setTimeout(res, 1500 * intento));
+                        const tA = performance.now(); perPage[i].attempts++; llamadasVision++;
+                        r = await _visionAnotar(parte.data, key, ctrl ? ctrl.signal : undefined);
+                        perPage[i].ms += Math.round(performance.now() - tA);
+                        if (r.ok) break;
+                        if (r.httpCode === 400 || r.httpCode === 403) { claveRechazada = _visionMensaje(r); break; }   // clave/proyecto: reintentar no ayuda
+                        if (r.bad) break;   // imagen que Vision no procesa
+                    }
+                    if (!r || !r.ok) { estado[i] = 'error'; perPage[i].finalError = r ? _visionMensaje(r) : 'sin respuesta'; return; }
+                    const lineas = _lineasDeAnotacion(r.anotacion);
+                    const nPal = lineas.reduce((s, l) => s + l.palabras.length, 0);
+                    lineasPorPagina[i] = lineas;
+                    // página con tinta en la que el OCR no lee nada (manuscrito, sello, foto mala) → Claude con la imagen
+                    estado[i] = (nPal < VISION.minPalabrasOCR) ? 'claude' : 'ocr';
+                }
+                async function worker() { for (;;) { if (detenido() || claveRechazada) return; const i = siguiente++; if (i >= pages.length) return; await ocrPagina(i); hechas++; if (opts.onProgress) { try { opts.onProgress('ocr', hechas, pages.length, estado); } catch (e) {} } } }
+                const ws = []; for (let k = 0; k < paralelo; k++) ws.push(worker());
+                await Promise.all(ws);
+                msOcr = Math.round(performance.now() - t0);
+                if (claveRechazada) { results._claveRechazada = true; results._claveMensaje = claveRechazada; }
+                if (detenido() || claveRechazada) { pages.forEach((p, i) => { if (!results[i]) results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: claveRechazada || 'Detenido por el usuario', prep: p.prep || null }; }); return results; }
+
+                // 2) idioma de cada línea (todo el documento en una tanda; por archivo, para que Haiku vea el contexto de cada uno)
+                const tI = performance.now();
+                if (opts.onProgress) { try { opts.onProgress('idioma', hechas, pages.length, estado); } catch (e) {} }
+                const porArchivo = {};
+                pages.forEach((p, i) => { if (lineasPorPagina[i] && (estado[i] === 'ocr' || estado[i] === 'texto')) { (porArchivo[p.fileName] = porArchivo[p.fileName] || []).push(i); } });
+                let llamadasHaiku = 0, haikuOk = true, haikuError = '', lineasTotal = 0;
+                for (const nombre of Object.keys(porArchivo)) {
+                    if (detenido()) break;
+                    const idxs = porArchivo[nombre];
+                    const todas = []; const desdePagina = {};
+                    idxs.forEach(i => { desdePagina[i] = todas.length; lineasPorPagina[i].forEach(l => todas.push(l)); });
+                    lineasTotal += todas.length;
+                    let clasif = await clasificarIdiomaLineas(todas, sourceLang, keyClaude, { detenido: detenido, signal: ctrl ? ctrl.signal : undefined });
+                    llamadasHaiku += clasif.llamadas;
+                    if (!clasif.porHaiku) { haikuOk = false; haikuError = clasif.error || haikuError; clasif = _clasificarPorVision(todas, sourceLang); }
+                    idxs.forEach(i => {
+                        const c = contarLineasPagina(lineasPorPagina[i], clasif, desdePagina[i], sourceLang);
+                        const p = pages[i];
+                        results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: c.words, text: c.text, error: false, otrosIdiomas: c.otrosIdiomas,
+                                       sinTextoOrigen: c.words === 0 && lineasPorPagina[i].length > 0, prep: p.prep || null, ocr: { lineas: lineasPorPagina[i].length, ruido: c.ruido, modo: estado[i] } };
+                        perPage[i].words = c.words; perPage[i].textLength = c.text.length; perPage[i].succeededOnAttempt = perPage[i].attempts;
+                    });
+                }
+                const msIdioma = Math.round(performance.now() - tI);
+
+                // 3) páginas en blanco, errores y páginas para Claude
+                pages.forEach((p, i) => {
+                    if (results[i]) return;
+                    if (estado[i] === 'blanco') { results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: false, otrosIdiomas: [], sinTextoOrigen: false, enBlanco: true, prep: p.prep || null }; perPage[i].words = 0; }
+                    else if (estado[i] === 'error') { results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: perPage[i].finalError || 'OCR sin respuesta', prep: p.prep || null }; }
+                });
+                const paraClaude = pages.map((p, i) => i).filter(i => estado[i] === 'claude');
+                let msClaude = 0, llamadasClaude = 0;
+                if (paraClaude.length && !detenido()) {
+                    if (keyClaude) {
+                        const tC = performance.now();
+                        if (opts.onProgress) { try { opts.onProgress('claude', 0, paraClaude.length, estado); } catch (e) {} }
+                        const sub = paraClaude.map(i => pages[i]);
+                        const rs = await contarPaginasNavegador(sub, sourceLang, internalComments, { paralelo: Math.min(paralelo, sub.length), onProgress: (h, t) => { if (opts.onProgress) { try { opts.onProgress('claude', h, t, estado); } catch (e) {} } } });
+                        llamadasClaude = (rs._perf && rs._perf.requests) || 0;
+                        paraClaude.forEach((i, k) => { const r = rs[k] || { words: 0, text: '', error: true, errorMsg: 'sin resultado' }; results[i] = Object.assign({}, r, { fileName: pages[i].fileName, pageNum: pages[i].pageNum, prep: pages[i].prep || null, ocr: { lineas: 0, ruido: 0, modo: 'claude' } }); perPage[i].words = r.words || 0; });
+                        if (rs._claveRechazada) { results._claveClaudeRechazada = true; }
+                        msClaude = Math.round(performance.now() - tC);
+                    } else {
+                        paraClaude.forEach(i => { results[i] = { fileName: pages[i].fileName, pageNum: pages[i].pageNum, words: 0, text: '', error: true, errorMsg: 'el OCR no ha leído nada en esta página (¿manuscrita o ilegible?) y no hay clave de Claude en Ajustes para leerla con la imagen', prep: pages[i].prep || null, ocr: { lineas: 0, ruido: 0, modo: 'claude' } }; });
+                    }
+                }
+                pages.forEach((p, i) => { if (!results[i]) results[i] = { fileName: p.fileName, pageNum: p.pageNum, words: 0, text: '', error: true, errorMsg: detenido() ? 'Detenido por el usuario' : 'sin resultado', prep: p.prep || null }; });
+                results._perf = {
+                    model: 'vision+' + VISION.modelIdioma, totalMs: Math.round(performance.now() - t0), pass1Ms: msOcr, retryMs: 0, chunkSize: paralelo, pauseMs: 0,
+                    requests: llamadasVision + llamadasHaiku + llamadasClaude, failures: results.filter(r => r && r.error).length, perPage: perPage, navegador: true,
+                    preparacion: resumenPreparacion(pages), vision: { ocrMs: msOcr, idiomaMs: msIdioma, claudeMs: msClaude, llamadasVision: llamadasVision, llamadasHaiku: llamadasHaiku, llamadasClaude: llamadasClaude, lineas: lineasTotal, porHaiku: haikuOk, haikuError: haikuError, paraClaude: paraClaude.length, texto: estado.filter(s => s === 'texto').length, ocr: estado.filter(s => s === 'ocr').length }
+                };
+                return results;
+            } finally {
+                if (ctrl) { _fetchsActivos.delete(ctrl); pintarBotonDetener(); }
+            }
+        }
+
+        // ---- Ajustes: probar la clave de Vision con una imagen generada aquí ----
+        async function probarClaveVision() {
+            const inp = document.getElementById('visionApiKey');
+            const st = document.getElementById('visionKeyStatus');
+            const key = inp ? (inp.value || '').trim() : '';
+            if (!st) return;
+            if (!key) { st.textContent = 'escribe la clave primero'; st.style.color = '#b91c1c'; return; }
+            st.textContent = 'probando…'; st.style.color = '#475569';
+            try {
+                const c = document.createElement('canvas'); c.width = 320; c.height = 90;
+                const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                ctx.fillStyle = '#000'; ctx.font = 'bold 34px sans-serif'; ctx.fillText('Tradutema 2026', 16, 58);
+                const img = await _canvasAJpegB64(c);
+                const r = await _visionAnotar(img.data, key);
+                if (r.ok) {
+                    const leido = r.anotacion && r.anotacion.text ? r.anotacion.text.replace(/\s+/g, ' ').trim() : '';
+                    st.textContent = '✓ clave válida · Cloud Vision API' + (leido ? ' · ha leído «' + leido.slice(0, 40) + '»' : ''); st.style.color = '#16a34a';
+                } else { st.textContent = '✗ ' + _visionMensaje(r); st.style.color = '#b91c1c'; }
+            } catch (e) { st.textContent = '✗ ' + ((e && e.message) || e); st.style.color = '#b91c1c'; }
         }
 
         // ---------- 5. archivos de la carpeta local (recontar sin tenerlos en memoria) ----------
@@ -11106,12 +11515,13 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         // Devuelve { ok, res } | { ok:false, error, fallbackServidor }
         async function contarEnNavegador(job, p) {
             const files = p.files || [];
+            const motor = motorRecuento() === 'vision' ? 'vision' : 'claude';   // v3.11.0
             const kP = job.k('nav-prep');
-            prodLogStart(kP, `${p.budgetId} · Preparando páginas en el navegador (pdf.js)`);
+            prodLogStart(kP, `${p.budgetId} · Preparando páginas en el navegador (pdf.js)` + (motor === 'vision' ? ' · motor Google Vision + Haiku' : ''));
             faseTrabajo(job, 'contando', 'en el navegador · preparando páginas');
             let prep;
             try {
-                prep = await prepararPaginasNavegador(files, p.fileSettings, (n, nombre) => { job.detalle = `en el navegador · preparando páginas (${n})`; });
+                prep = await prepararPaginasNavegador(files, p.fileSettings, (n, nombre) => { job.detalle = `en el navegador · preparando páginas (${n})`; }, { motor: motor });
             } catch (e) {
                 prodLogError(kP, (e && e.message) || String(e));
                 return { ok: false, fallbackServidor: true, error: 'preparación en el navegador: ' + ((e && e.message) || e) };
@@ -11128,6 +11538,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const prepTxt = textoResumenPreparacion(prep.resumen || resumenPreparacion(prep.pages));   // v3.10.98
             prodLogDone(kP, `${files.length} archivo(s) · ${prep.pages.length} página(s)` + (prepTxt ? ` · ${prepTxt}` : '') + (prep.prepErrors.length ? ` · ⚠️ ${prep.prepErrors.length} archivo(s) no se pudieron abrir` : ''));
 
+            if (motor === 'vision') return await _contarEnNavegadorVision(job, p, prep);   // v3.11.0
             const kC = job.k('nav-count');
             const paralelo = Math.max(1, Math.min(navCountParallel(), prep.pages.length));
             prodLogStart(kC, _htmlProgresoNavegador(p.budgetId, prep.pages, [], 0, paralelo));
@@ -11161,6 +11572,57 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             prodLogDone(kC, `${res.totalWords.toLocaleString('es-ES')} palabras · ${res.totalPages} pág.` +
                 (res.failedPages.length ? ` · ⚠️ ${res.failedPages.length} pág. fallaron` : '') +
                 ` · ${(res._perf.totalMs / 1000).toFixed(1)} s`);
+            return { ok: true, res: res };
+        }
+        // v3.11.0: OCR con Google Vision + idioma con Haiku (+ Claude con la imagen para lo que el OCR no lee)
+        async function _contarEnNavegadorVision(job, p, prep) {
+            const kO = job.k('vision');
+            const paralelo = Math.max(1, Math.min(navCountParallel(), prep.pages.length));
+            const total = prep.pages.length;
+            const cab = `${escapeHtml(p.budgetId)} · OCR con Google Vision`;
+            prodLogStart(kO, `${cab} · <span style="color:#fbbf24;">0/${total} páginas</span> · ${paralelo} en paralelo`);
+            job.progreso = { hechas: 0, total: total };
+            faseTrabajo(job, 'contando', `OCR Vision · 0/${total} páginas`);
+            let kI = null, kF = null;
+            const results = await contarPaginasVision(prep.pages, p.sourceLang, p.internalComments || '', {
+                paralelo: paralelo,
+                onProgress: (fase, h, t, estado) => {
+                    if (fase === 'ocr') {
+                        job.progreso = { hechas: h, total: t }; job.detalle = `OCR Vision · ${h}/${t} páginas`;
+                        prodLogUpdate(kO, `${cab} · <span style="color:#fbbf24;">${h}/${t} páginas</span> · ${paralelo} en paralelo`);
+                    } else if (fase === 'idioma') {
+                        if (!kI) { kI = job.k('idioma'); prodLogStart(kI, `${escapeHtml(p.budgetId)} · Idioma de cada línea (Haiku): solo ${escapeHtml(p.sourceLang)}`); }
+                        job.detalle = 'idioma de cada línea (Haiku)';
+                    } else if (fase === 'claude') {
+                        if (!kF) { kF = job.k('nav-count'); prodLogStart(kF, `${escapeHtml(p.budgetId)} · ${t} página(s) que el OCR no ha podido leer → Claude con la imagen`); }
+                        job.progreso = { hechas: h, total: t }; job.detalle = `Claude con la imagen · ${h}/${t} páginas ilegibles para el OCR`;
+                        prodLogUpdate(kF, `${escapeHtml(p.budgetId)} · ${t} página(s) que el OCR no ha podido leer → Claude con la imagen · <span style="color:#fbbf24;">${h}/${t}</span>`);
+                    }
+                    renderTrabajos();
+                }
+            });
+            job.progreso = null;
+            const v = (results._perf && results._perf.vision) || {};
+            if (!enMarcha(job)) { prodLogError(kO, 'detenido por el usuario'); return { ok: false, fallbackServidor: false, error: 'Detenido por el usuario' }; }
+            if (results._claveRechazada) {
+                prodLogError(kO, (results._claveMensaje || 'Vision rechaza la clave') + ' → se cuenta en el servidor');
+                return { ok: false, fallbackServidor: true, error: results._claveMensaje || 'clave de Vision rechazada' };
+            }
+            prodLogDone(kO, `${total} página(s) · ${v.ocr || 0} leídas por OCR · ${v.texto || 0} con capa de texto · ${(results._perf.preparacion || {}).enBlanco || 0} en blanco` + (v.paraClaude ? ` · ${v.paraClaude} ilegible(s) para el OCR` : '') + ` · ${((v.ocrMs || 0) / 1000).toFixed(1)} s`);
+            const res = agregarResultadosNavegador(prep.pages, results, prep.prepErrors, 'vision');
+            if (kI) {
+                const otros = Object.keys(res.otrosIdiomas || {}).map(k => `${k} ${res.otrosIdiomas[k].toLocaleString('es-ES')}`).join(', ');
+                const txt = `${res.totalWords.toLocaleString('es-ES')} palabras en ${escapeHtml(p.sourceLang)}` + (otros ? ` · fuera: ${escapeHtml(otros)}` : '') + ` · ${(v.lineas || 0).toLocaleString('es-ES')} líneas · ${v.llamadasHaiku || 0} llamada(s) · ${((v.idiomaMs || 0) / 1000).toFixed(1)} s`;
+                if (v.porHaiku) prodLogDone(kI, txt); else prodLogError(kI, txt + ' · ⚠️ sin Haiku (' + escapeHtml(v.haikuError || 'sin respuesta') + '): idioma según Vision, menos fino en formularios bilingües');
+            }
+            if (kF) {
+                const fallosClaude = results.filter(r => r && r.error && r.ocr && r.ocr.modo === 'claude').length;
+                if (fallosClaude) prodLogError(kF, `${fallosClaude} de ${v.paraClaude} página(s) no se han podido leer`); else prodLogDone(kF, `${v.paraClaude} página(s) leídas por Claude · ${((v.claudeMs || 0) / 1000).toFixed(1)} s`);
+            }
+            if (res.failedPages.length && res.failedPages.length >= total - (res.paginasEnBlanco || 0)) {
+                prodLogError(kO, 'ninguna página se pudo contar: ' + (res.failedPages[0].errorMsg || ''));
+                return { ok: false, fallbackServidor: true, error: 'navegador: ' + (res.failedPages[0].errorMsg || 'todas las páginas fallaron') };
+            }
             return { ok: true, res: res };
         }
 
@@ -12404,11 +12866,31 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             return `<div class="traductor-propio-aviso">👤 Designado por defecto: <b>${escapeHtml(nombreTraductorPropio())}</b>${ib('Ninguno de los consultados está elegido todavía: en la hoja (columna Q) va tu email. Elige uno de la lista para sustituirlo.')}</div>`;   // v3.10.84: una línea + ⓘ
         }
 
+        // v3.11.1: fila del traductor propio (siempre la primera). Está ELEGIDO cuando la columna Q
+        // lleva su email o cuando no hay ningún elegido (que es lo mismo: la Q nunca está vacía).
+        function filaTraductorPropioHtml() {
+            const nombre = nombreTraductorPropio();
+            const email = String((traductorPropio && traductorPropio.email) || '').trim();
+            const elegido = !budgetData.chosenProvider || esEmailPropio(budgetData.chosenProviderEmail) || String(budgetData.chosenProvider).trim() === nombre;
+            const quote = (budgetData.providerQuotes && (budgetData.providerQuotes[nombre] || budgetData.providerQuotes[nombre.trim()])) || {};
+            const nombreJs = nombre.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+                    <div class="ct-row propio ${elegido ? 'chosen' : ''}">
+                        <div class="contacted-radio" onclick="chooseProvider('propio')" title="Asignármelo a mí"></div>
+                        <span class="pn" onclick="chooseProvider('propio')" title="Asignármelo a mí">👤 ${escapeHtml(nombre)}${elegido ? '<span class="contacted-badge">ELEGIDO</span>' : ''}${ib('Traductor propio: por defecto el presupuesto es tuyo (tu email en la columna Q). Si eliges a otro, su email va a la columna «TraductorSeleccionado» y la Q sigue siendo la tuya.' + (email ? ' · ' + email : ''))}</span>
+                        <span class="st manual" title="Traductor propio: sin solicitud">—</span>
+                        <div class="qf">
+                            <input type="number" disabled title="El traductor propio no cotiza" value="" style="opacity:.35;">
+                            <input type="text" class="pl" title="Tu plazo (días): propone el plazo para el cliente" value="${escapeHtml(quote.plazo || '')}" onchange="updateProviderQuote('${nombreJs}', 'plazo', this.value)">
+                        </div>
+                    </div>`;
+        }
+        const CABECERA_CONTACTADOS = '<div class="ct-head"><span></span><span>Traductor</span><span>Enviado</span><span>Cotización €</span><span>Plazo</span></div>';
         function renderContactedProviders() {
             const container = document.getElementById('contactedProvidersList');
-            const propioHtml = avisoTraductorPropioHtml();   // v3.10.76
+            if (!budgetData.providerQuotes) budgetData.providerQuotes = {};
             if (!budgetData.contactedProviders || budgetData.contactedProviders.length === 0) {
-                container.innerHTML = propioHtml + '<div class="no-providers">No se han contactado traductores</div>';
+                container.innerHTML = CABECERA_CONTACTADOS + filaTraductorPropioHtml() + '<div class="no-providers">No se han contactado traductores</div>';
                 return;
             }
             
@@ -12428,7 +12910,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             // v3.10.84: una fila por traductor: ○ nombre · ⓘ email · estado del envío · Cotización · Plazo
             // v3.10.87: columnas con cabecera (Traductor · Enviado · Cotización € · Plazo) en vez de repetir las etiquetas
             const fechaCorta = f => String(f || '').replace(/ \((sin envío|sin envio)\)$/, '').replace(/^(\d\d)-(\d\d)-\d{4}\s+(\d\d:\d\d).*$/, '$1/$2 $3');
-            let html = '<div class="ct-head"><span></span><span>Traductor</span><span>Enviado</span><span>Cotización €</span><span>Plazo</span></div>';
+            let html = CABECERA_CONTACTADOS + filaTraductorPropioHtml();
             budgetData.contactedProviders.forEach((p, idx) => {
                 const nombreNorm = p.nombre.trim();
                 const isChosen = budgetData.chosenProvider && budgetData.chosenProvider.trim() === nombreNorm;
@@ -12458,7 +12940,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     </div>
                 `;
             });
-            container.innerHTML = propioHtml + html;
+            container.innerHTML = html;
         }
 
         // Función para actualizar historial de proveedores (llamada desde showCard)
@@ -12466,10 +12948,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             // El historial ya se muestra en renderContactedProviders
             // Esta función se llama para re-renderizar si es necesario
             const contactedSection = document.getElementById('contactedProvidersSection');
-            if (hayTraductorDesignado()) {   // v3.10.76: también con el traductor propio
-                contactedSection.classList.remove('hidden');
-                renderContactedProviders();
-            }
+            contactedSection.classList.remove('hidden');   // v3.11.1
+            renderContactedProviders();
         }
         
         // ====== v3.10.31: PLAZO PARA EL CLIENTE = PLAZO DEL ELEGIDO + 1 ======
@@ -12562,7 +13042,9 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         
         // Elegir traductor para el presupuesto
         async function chooseProvider(idx) {
-            const provider = budgetData.contactedProviders[idx];
+            // v3.11.1: 'propio' = el traductor propio (su email en Q y en TraductorSeleccionado)
+            const provider = idx === 'propio' ? { nombre: nombreTraductorPropio(), email: String((traductorPropio && traductorPropio.email) || '').trim() } : budgetData.contactedProviders[idx];
+            if (!provider) return;
             budgetData.chosenProvider = provider.nombre;
             budgetData.chosenProviderEmail = String(provider.email || '').trim() || emailDeProveedorPorNombre(provider.nombre);   // v3.10.76
             
