@@ -182,6 +182,9 @@
         .fact-tabla tr.ok.normal td { color: #475569; }
         @media (max-width: 600px) { .fact-cola .fila { grid-template-columns: 22px minmax(0, 1fr) 80px; } .fact-cola .fila > :nth-child(4) { grid-column: 2 / 4; } .fact-cola .fila > :nth-child(5) { display: none; } #facturasScreen .card-title > span { flex-basis: 100%; margin-left: 0 !important; } }
         .fact-acciones .btn { width: auto; }
+        .fact-tabla th.ordenable { cursor:pointer; user-select:none; white-space:nowrap; }   /* v3.11.6 */
+        .fact-tabla th.ordenable:hover { color:#1d4ed8; }
+        .fact-tabla th.ordenable.activa { color:#1d4ed8; }
         .fact-nuevo-prov { border:1.5px solid #fde68a; background:#fffbeb; border-radius:10px; padding:12px 14px; margin:10px 0; }   /* v3.11.5 */
         .fact-registrada { margin-top: 16px; padding: 12px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; color: #065f46; font-size: 0.92rem; line-height: 1.6; }
         .fact-pdf { display: inline-block; padding: 8px 14px; background: white; border: 1.5px solid #15803d; border-radius: 8px; color: #15803d; font-weight: 700; text-decoration: none; cursor: grab; margin: 0 6px; }
@@ -1946,13 +1949,13 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.5';
+        const HTML_VERSION = '3.11.8';
         const HTML_DATE = '10/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
         // v3.10.57: 3.7.90 = el servidor guarda el recuento antes de responder.
-        const API_MIN_VERSION = '3.7.113';   // v3.11.5: pestaña Proveedores (facturas por NIF)
+        const API_MIN_VERSION = '3.7.115';   // v3.11.8: referencias anuales sin guion «261», «2612» (el servidor las genera y las cruza con los pedidos)
         const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
         // State
@@ -4102,6 +4105,9 @@
             // Límite tras ordenar (conserva los más recientes)
             results = results.slice(0, 200);
 
+            // v3.11.8: «2612» (o «26-12», «26 12») tecleado solo es una referencia de cotización anual: se ofrece
+            // abrirla aunque haya pedidos cuyo teléfono o número contengan esas cifras.
+            const refAnualQ = /^(?:2[5-9]|3\d)\s?-?\s?\d{1,5}$/.test((q || '').trim()) ? (q || '').trim().replace(/[\s-]/g, '') : '';
             if (results.length === 0) {
                 // v3.10.19: decir "Sin resultados" con la caché a medio cargar
                 // es mentira: el pedido puede estar en un tramo que aún no ha
@@ -4139,9 +4145,10 @@
                     // Una referencia de cotización busca una COTIZACIÓN. Si no
                     // hay pedido, lo natural es abrirla, no quedarse en blanco.
                     // v3.11.4: con o sin la letra del canal («1210-02» desde 3.7.112; «1210-02-W» las antiguas)
-                    const refCot = (q || '').trim().match(/^(\d{4}-\d{2,3})(?:-[a-z])?$/i);
+                    // v3.11.8: y las anuales sin guion «2612» (desde 3.7.115; «26-12» tecleado también vale)
+                    const refCot = refAnualQ || (q || '').trim().match(/^(\d{4}-\d{2,3}(?:-[a-z])?)$/i);
                     if (refCot) {
-                        const ref = (q || '').trim().toUpperCase();
+                        const ref = refAnualQ || (q || '').trim().toUpperCase();
                         msg += '<div style="margin-top:14px;color:#555;">' + ref + ' es una referencia de cotización. ' +
                             'Puede que aún no tenga pedido.</div>' +
                             '<button onclick="loadBudget(\'' + ref + '\')" ' +
@@ -4162,6 +4169,10 @@
             }
 
             let html = `<div style="font-size:0.78rem;color:#888;margin-bottom:10px;">${countMsg}</div>`;
+            if (refAnualQ && !results.some(o => String(o.quoteRef || '') === refAnualQ)) {   // v3.11.8
+                html += '<div style="margin-bottom:12px;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:0.85rem;color:#1e3a8a;">🏷️ ' + refAnualQ + ' también es una referencia de cotización. ' +
+                    '<button onclick="loadBudget(\'' + refAnualQ + '\')" style="margin-left:8px;padding:4px 10px;background:#2563eb;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:600;">📂 Abrir la cotización ' + refAnualQ + '</button></div>';
+            }
             results.forEach(o => {
                 const name = [o.firstName, o.lastName].filter(Boolean).join(' ') || '(sin nombre)';
                 const fecha = o.date ? new Date(o.date).toLocaleDateString('es-ES', { day:'2-digit', month:'2-digit', year:'numeric' }) : '';
@@ -14921,7 +14932,12 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 const mes = parseInt(m[1], 10), dia = parseInt(m[2], 10);
                 if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) refs.push(m[1] + m[2] + '-' + m[3]);
             }
-            const actual = String(budgetData.id).slice(0, 7);
+            // v3.11.7/8: referencias anuales «2612» (o «26-12» de 3.7.114). Son un número cualquiera, así que
+            // solo cuentan donde el mensaje cita la referencia: «introduce 2612» / «enter 2612».
+            const reAnual = /(?:introduce|enter|saisissez|indique)\s+((?:2[5-9]|3\d)-?\d{1,5})(?![-\d])/gi;
+            while ((m = reAnual.exec(sinDocs)) !== null) refs.push(m[1].replace('-', ''));
+            const idActual = String(budgetData.id).trim().toUpperCase();
+            const actual = /^\d{4}-\d{2,3}/.test(idActual) ? idActual.slice(0, 7) : idActual.replace(/^(\d{2})-(\d+)$/, '$1$2');
             const ajenas = refs.filter(r => r !== actual);
             if (ajenas.length) {
                 return 'la referencia de OTRO presupuesto (' + [...new Set(ajenas)].join(', ') +
@@ -15447,7 +15463,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 let icono, texto, cls;
                 if (it.fase === 'error') { icono = '❌'; texto = it.error || 'error'; cls = 'v-err'; }
                 else if (it.fase !== 'lista') { icono = '⏳'; texto = it.fase === 'leyendo' ? 'leyendo…' : 'en espera'; cls = 'v-dim'; }
-                else if (it.registrada) { icono = '✅'; texto = 'registrada · arrastra el PDF a Dougs'; cls = 'v-ok'; }
+                else if (it.registrada) { icono = '✅'; texto = 'registrada · PDF en Descargas → Dougs'; cls = 'v-ok'; }
                 else { icono = it.resultado.nivel === 'err' ? '❌' : it.resultado.nivel === 'warn' ? '⚠️' : '✔'; texto = it.resumenCorto || it.resultado.texto; cls = 'v-' + it.resultado.nivel; }
                 const quien = it.fase === 'lista' ? ((it.cat && it.cat.Nombre) || it.proveedorNombre || it.proveedorFactura.nombre) + (it.nuevo ? ' (nuevo)' : '') : '';   // v3.11.5
                 const nombre = it.fase === 'lista' ? '<b>' + escapeHtml(quien || '(sin nombre)') + '</b> · ' + escapeHtml(it.numero || '?') + ' · ' + factFecha(it.fecha) : escapeHtml(it.archivo.nombre);
@@ -15569,7 +15585,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             'Reglas: "tipo" = "traductor" si factura traducciones (conceptos con nº de pedido, referencia de presupuesto, idiomas, palabras o documentos traducidos); "servicio" en cualquier otro caso. ' +
             'Una entrada en "lineas" por cada concepto o envío facturado, en el orden de la factura; no metas en "lineas" los totales ni los recargos generales. ' +
             '"pedido" = número de pedido web de Tradutema (5 o 6 dígitos; suele ir tras REF., Ref, Pedido, Order, nº, #). ' +
-            '"presupuesto" = referencia de presupuesto tipo 1012-04-W (4 dígitos, guion, 2 o 3 dígitos, guion, letra). Si una línea no trae ninguno de los dos, déjalos "". ' +
+            '"presupuesto" = referencia de presupuesto de Tradutema: desde diciembre de 2026 son dos dígitos del año seguidos del número sin guion ni ceros (261, 2612, 26897; en 2027: 271…), casi siempre tras "Ref.", "presupuesto", "cotización", "devis" o entre corchetes; las anteriores son tipo 1012-04-W o 1210-02 (4 dígitos, guion, 2 dígitos y a veces guion y letra). No tomes por referencia cantidades, importes, fechas ni el número de la factura. Si una línea no trae ninguno de los dos, déjalos "". ' +
             '"concepto" = descripción corta del concepto, sin el importe. "cantidad" = unidades (1 si no aparece). "importe" = importe de la línea en número con punto decimal (sin símbolo). ' +
             'Solo en envíos de mensajería (Nacex, MRW, Correos, SEUR…): "fecha" = fecha del envío (YYYY-MM-DD), "servicio" = código o nombre del servicio (NX19, SAB, 8:30H…), "destino" = población, "destinatario" = nombre, "bultos" y "kg" si aparecen; en las demás facturas déjalos "" o 0. ' +
             '"extras" = recargos o conceptos generales que se suman aparte de las líneas (seguro, combustible, gestión, internacional, aduanas, otros cargos…), con su importe, solo los distintos de 0; [] si no hay. ' +
@@ -15630,12 +15646,16 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factExtraerConRegex(texto) {
             const lineas = [];
             // v3.11.4: la referencia con o sin letra («1210-02-W» / «1210-02»); una fecha («2026-12-10») no lo es
+            // v3.11.8: la anual sin guion («2612») es un número cualquiera: solo tras «Ref.», «presupuesto», «cotización»,
+            // «devis», «quote» (no seguida de decimales ni de €) o entre corchetes («[2612]»)
+            const reAnualFact = /(?:\bref\.?|\breferencia|\bpresupuesto|\bcotizaci[oó]n|\bdevis|\bquote)\s*(?:de\s+cotizaci[oó]n\s*)?(?:n[ºo°]\.?\s*)?:?\s*#?\s*\[?((?:2[5-9]|3\d)-?\d{1,5})\]?(?!\d|[,.]\d|\s?(?:€|eur\b|%))/i, reAnualCorch = /\[((?:2[5-9]|3\d)-?\d{1,5})\]/;
             const rePres = /(?<![\d-])(\d{4}-\d{2,3}(?:-[WMF])?)(?![-\/.,]?\d)(?![A-Za-z])/i, rePed = /\b(9\d{4}|\d{6})\b/, reImp = /(\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+\.\d{2})\s*(?:€|EUR)?/g;
             let total = 0, numero = '', fecha = '', iban = '', nif = '', pendiente = null;   // pendiente: línea con importe y sin referencia (la referencia puede venir en la línea siguiente)
             texto.split('\n').forEach(l => {
                 const imps = [...l.matchAll(reImp)].map(m => factNum(m[1]));
                 if (/total/i.test(l) && imps.length) total = Math.max(total, imps[imps.length - 1]);
-                const mp = l.match(rePres), mo = l.match(rePed);
+                let mp = l.match(rePres), mo = l.match(rePed);
+                if (!mp) { const ma = l.match(reAnualFact) || l.match(reAnualCorch); if (ma) mp = [ma[0], ma[1].replace('-', '')]; }   // v3.11.8
                 const esTotal = /total|iva|base|imponible|recibo de/i.test(l);
                 if ((mp || mo) && imps.length && !esTotal) { lineas.push({ texto: l, presupuesto: mp ? mp[1].toUpperCase() : '', pedido: mo ? mo[1] : '', concepto: l.replace(reImp, '').trim(), importe: imps[imps.length - 1] }); pendiente = null; }
                 else if ((mp || mo) && !imps.length && pendiente) { lineas.push({ texto: pendiente.texto + ' ' + l, presupuesto: mp ? mp[1].toUpperCase() : '', pedido: mo ? mo[1] : '', concepto: pendiente.concepto, importe: pendiente.importe }); pendiente = null; }
@@ -15655,7 +15675,8 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         function factAplicarExtraccion(ext, it) {
             it = it || fact;
             const p = ext.proveedor || {};
-            it.proveedorFactura = { nombre: String(p.nombre || '').trim(), nif: String(p.nif || '').trim(), email: String(p.email || '').trim(), iban: String(p.iban || '').replace(/\s/g, '').toUpperCase() };
+            const sinInvisibles = s => String(s || '').replace(/[\u200b-\u200d\ufeff\u00ad]/g, '');   // v3.11.6
+            it.proveedorFactura = { nombre: sinInvisibles(p.nombre).trim(), nif: sinInvisibles(p.nif).trim(), email: sinInvisibles(p.email).trim(), iban: factIbanNorm(p.iban) };
             it.pais = String(p.pais || '').trim().toUpperCase().slice(0, 2);
             it.tipoClaude = String(ext.tipo || '').toLowerCase();
             it.numero = String(ext.numero || '').trim();
@@ -15687,7 +15708,8 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         // ---------- v3.11.5: catálogo de proveedores (pestaña Proveedores, por NIF) ----------
         // «ESB-81464349» ≡ «B81464349»; «39169684-V» ≡ «39169684V» (igual que nifNorm_ del Apps Script)
         function factNifNorm(s) { let t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const m = t.match(/^ES([A-Z]?\d{7,8}[A-Z]?)$/); if (m) t = m[1]; return t; }
-        function factIbanNorm(s) { return String(s || '').replace(/\s/g, '').toUpperCase(); }
+        // v3.11.6: también fuera los caracteres invisibles que a veces trae el PDF (U+200B…U+200D, U+FEFF, U+00AD)
+        function factIbanNorm(s) { return String(s || '').replace(/[\s\u200b-\u200d\ufeff\u00ad]/g, '').toUpperCase(); }
         function factClave(nif, iban, nombre) {
             const n = factNifNorm(nif); if (n) return 'nif:' + n;
             const i = factIbanNorm(iban); if (i) return 'iban:' + i;
@@ -15908,7 +15930,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 else if ((new Date(hoy) - new Date(fact.fecha)) / 86400000 > 90) add('warn', 'Factura de hace más de 90 días (' + factFecha(fact.fecha) + ')');
             } else add('warn', 'No se ha podido leer la fecha de la factura');
             // --- IBAN ---
-            const ibanAnt = mismasProv.map(f => String(f.IBAN || '').replace(/\s/g, '')).filter(Boolean).pop();
+            const ibanAnt = mismasProv.map(f => factIbanNorm(f.IBAN)).filter(Boolean).pop();   // v3.11.6: sin invisibles
             const ibanFact = fact.proveedorFactura.iban;
             if (ibanFact && ibanAnt) add(ibanFact === ibanAnt ? 'ok' : 'err', ibanFact === ibanAnt ? 'IBAN igual que en la factura anterior' : 'El IBAN cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + ibanFact.slice(-4) + '): confírmalo con el proveedor por teléfono antes de pagar');
             else if (ibanFact) add('info', 'Primera factura registrada de este proveedor: IBAN …' + ibanFact.slice(-4) + ' queda como referencia');
@@ -16177,10 +16199,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         // pie común: registrada (PDF para Dougs) o botones de validar
         function factHtmlPie(conEmail) {
             if (fact.registrada) {
-                return '<div class="fact-registrada">✅ Registrada el ' + factFecha(fact.registrada.fecha) + ' · transferencia ' + factFecha(fact.registrada.transferencia) + '. ' +
-                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Haz clic para descargarlo; también puedes arrastrarlo a una carpeta">📎 ' + escapeHtml(fact.registrada.nombrePdf) + '</a> ← haz clic para descargarlo y arrástralo a Dougs desde la burbuja de descargas de Chrome ' +
-                    ib('Soltar el enlace directamente en Dougs no siempre funciona: Chrome solo "materializa" el archivo cuando lo sueltas en Windows (una carpeta, el escritorio); muchas páginas no reciben nada. Lo seguro: clic (se guarda en Descargas) y arrastrar el archivo desde la burbuja de descargas de Chrome (flecha arriba a la derecha) o desde la carpeta hasta Dougs.') +
-                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local <b>' + escapeHtml(fact.registrada.local) + '</b>: desde ahí se puede arrastrar a Dougs.</span>' : '') + '</div>';
+                // v3.11.7: el PDF ya se ha descargado solo (factDescargarRegistrada). Arrastrarlo a Dougs desde esta
+                // página no puede funcionar: Chrome solo entrega a otra página archivos que existen en el disco.
+                return '<div class="fact-registrada">✅ Registrada el ' + factFecha(fact.registrada.fecha) + ' · transferencia ' + factFecha(fact.registrada.transferencia) + '.<br>' +
+                    '📥 <b>' + escapeHtml(fact.registrada.nombrePdf) + '</b> está en <b>Descargas</b>: arrástralo a Dougs desde la burbuja de descargas de Chrome (↓ arriba a la derecha) o desde la carpeta Descargas. ' +
+                    '<a id="factDescarga" class="fact-pdf" draggable="true" href="' + fact.registrada.url + '" download="' + escapeHtmlAttr(fact.registrada.nombrePdf) + '" ondragstart="factDragPdf(event)" title="Volver a descargar el PDF; también puedes arrastrar este enlace a una carpeta del Explorador">📎 volver a descargar</a> ' +
+                    ib('Arrastrar el PDF desde esta página hasta Dougs no funciona (Dougs enseña el «+», pero al soltar no recibe nada): Chrome solo pasa a otra página archivos que existen en el disco, y este PDF se ha generado aquí. Desde Outlook sí funciona porque Outlook crea un archivo temporal. Por eso ahora se descarga solo al registrar: arrástralo desde la burbuja de descargas o desde Descargas. Si Chrome pregunta si permite descargas automáticas de esta página, di que sí (una vez).') +
+                    (fact.registrada.local ? '<br><span style="color:#475569;font-size:.85rem;">También guardada en la carpeta local <b>' + escapeHtml(fact.registrada.local) + '</b>.</span>' : '') + '</div>';
             }
             return '<div class="fact-acciones">' +
                 '<label style="font-size:.85rem;color:#475569;">Transferencia el <input type="date" id="factFechaTransf" value="' + (fact.fechaTransferencia || factHoyIso()) + '" onchange="fact.fechaTransferencia = this.value" style="padding:6px 8px;border:1.5px solid #cbd5e1;border-radius:6px;"></label>' +
@@ -16265,6 +16290,19 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             html += factHtmlPie(true);
             panel.innerHTML = html;
         }
+        // v3.11.7: descarga el PDF registrado (enlace con download + clic). Chrome lo deja en Descargas y en la burbuja
+        // de descargas, desde donde sí se puede arrastrar a Dougs (es un archivo real del disco).
+        function factDescargarRegistrada(it) {
+            it = it || fact;
+            if (!it || !it.registrada || it.registrada.descargado) return false;
+            try {
+                const a = document.createElement('a');
+                a.href = it.registrada.url; a.download = it.registrada.nombrePdf; a.style.display = 'none';
+                document.body.appendChild(a); a.click(); a.remove();
+                it.registrada.descargado = true;
+                return true;
+            } catch (e) { console.warn('factDescargarRegistrada', e); return false; }
+        }
         function factDragPdf(e) {
             if (!fact || !fact.registrada) return;
             // Chrome: arrastrar el enlace a una carpeta del Explorador crea el archivo (DownloadURL)
@@ -16303,9 +16341,10 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 const blob = new Blob([fact.pdf.bytes], { type: 'application/pdf' });
                 fact.registrada = { fecha: factHoyIso(), transferencia: transf, nombrePdf: nombrePdf, url: URL.createObjectURL(blob), dataUrl: 'data:application/pdf;base64,' + _bytesToB64(fact.pdf.bytes), local: '' };
                 try { fact.registrada.local = await factGuardarEnLocal(nombrePdf, fact.pdf.bytes); } catch (e) { fact.registrada.local = ''; }
+                factDescargarRegistrada(fact);   // v3.11.7: a Descargas, para arrastrarlo a Dougs desde la burbuja de descargas
                 if (_factHistorial) { _factHistorial.facturas.push(factura); lineas.forEach(l => _factHistorial.lineas.push(Object.assign({ FacturaId: fact.id, Proveedor: prov, NumeroFactura: fact.numero, FechaFactura: fact.fecha }, l))); }
                 factRender(); factRenderCola(); factRenderHistorial();
-                showStatus('✓ Factura ' + fact.numero + ' de ' + prov + ' registrada. Arrastra el PDF a Dougs.', 'success'); setTimeout(hideStatus, 6000);
+                showStatus('✓ Factura ' + fact.numero + ' de ' + prov + ' registrada. El PDF está en Descargas: arrástralo a Dougs desde la burbuja de descargas de Chrome.', 'success'); setTimeout(hideStatus, 8000);
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerHTML = '✅ Validar y registrar'; } if (btn2) btn2.disabled = false;
                 showStatus('❌ No se ha registrado: ' + ((e && e.message) || e), 'error'); setTimeout(hideStatus, 8000);
@@ -16376,6 +16415,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         }
 
         // ---------- 8) historial ----------
+        // v3.11.6: orden del historial; clic en la misma columna invierte el sentido
+        let _factHistOrden = { col: 'FechaFactura', dir: -1 };
+        function factHistOrdenar(col) {
+            if (_factHistOrden.col === col) _factHistOrden.dir = -_factHistOrden.dir;
+            else _factHistOrden = { col: col, dir: (col === 'FechaFactura' || col === 'FechaTransferencia' || col === 'Total' || col === 'ImporteCliente' || col === 'Margen' || col === 'MargenPct' || col === 'NumLineas' || col === 'Avisos') ? -1 : 1 };
+            factRenderHistorial();
+        }
         function factRenderHistorial() {
             const body = document.getElementById('factHistorialBody'); if (!body || !_factHistorial) return;
             const sel = document.getElementById('factHistProv'); const filtro = sel ? sel.value : '';
@@ -16383,7 +16429,17 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             _factHistorial.facturas.forEach(f => { f._nombre = factNombreDeFactura(f); });
             const provs = [...new Set(_factHistorial.facturas.map(f => f._nombre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
             if (sel) { const actual = sel.value; sel.innerHTML = '<option value="">Todos</option>' + provs.map(p => '<option' + (p === actual ? ' selected' : '') + '>' + escapeHtml(p) + '</option>').join(''); }
-            const fs = _factHistorial.facturas.filter(f => !filtro || f._nombre === filtro).sort((a, b) => String(a._nombre).localeCompare(String(b._nombre), 'es') || String(b.FechaFactura).localeCompare(String(a.FechaFactura)));
+            // v3.11.6: orden por columna (clic en la cabecera); por defecto fecha de factura, la más reciente primero
+            const o = _factHistOrden;
+            const num = v => factNum(v) || 0, txt = v => String(v || '');
+            const claveDe = f => o.col === 'Proveedor' ? txt(f._nombre) : o.col === 'NumeroFactura' ? txt(f.NumeroFactura) : o.col === 'Avisos' ? (f.Avisos ? String(f.Avisos).split(' | ').length : 0)
+                : (o.col === 'FechaFactura' || o.col === 'FechaTransferencia') ? txt(f[o.col]) : num(f[o.col]);
+            const fs = _factHistorial.facturas.filter(f => !filtro || f._nombre === filtro).sort((a, b) => {
+                const ka = claveDe(a), kb = claveDe(b);
+                const c = (typeof ka === 'number' && typeof kb === 'number') ? ka - kb : String(ka).localeCompare(String(kb), 'es', { numeric: true });
+                if (c) return o.dir * c;
+                return String(b.FechaFactura).localeCompare(String(a.FechaFactura)) || String(a._nombre).localeCompare(String(b._nombre), 'es');   // empate: fecha ↓, nombre
+            });
             factRenderProveedores();
             if (!fs.length) { body.innerHTML = '<div style="color:#64748b;font-size:.9rem;">Todavía no hay facturas registradas' + (filtro ? ' de ' + escapeHtml(filtro) : '') + '.</div>'; return; }
             const sum = k => fs.reduce((s, f) => s + (factNum(f[k]) || 0), 0);
@@ -16393,7 +16449,8 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             const porIdioma = {}; ls.forEach(l => { const k = l.Idiomas || 'sin idiomas'; porIdioma[k] = (porIdioma[k] || 0) + (factNum(l.ImporteProveedor) || 0); });
             const idiomas = Object.keys(porIdioma).sort((a, b) => porIdioma[b] - porIdioma[a]).slice(0, 4).map(k => escapeHtml(k) + ' ' + Math.round(porIdioma[k] / Math.max(1, totProv) * 100) + ' %').join(', ');
             let html = '<div style="font-size:.88rem;color:#475569;margin-bottom:8px;"><b>' + escapeHtml(filtro || 'Todos') + '</b> · ' + fs.length + ' factura' + (fs.length === 1 ? '' : 's') + ' · ' + factEur(totProv) + ' pagados · cliente ' + factEur(totCli) + ' · margen ' + factEur(totMar) + (totCli ? ' (<b style="color:#15803d;">' + Math.round(totMar / totCli * 100) + ' %</b>)' : '') + (idiomas ? ' · ' + idiomas : '') + '</div>';
-            html += '<table class="fact-tabla hist"><thead><tr><th class="w">Proveedor</th><th>Factura</th><th>Fecha</th><th class="r">Pedidos</th><th class="r">Total</th><th class="r">Cliente (sin IVA)</th><th class="r">Margen</th><th class="r">%</th><th>Transferencia</th><th class="r">Avisos</th></tr></thead><tbody>';
+            const th = (col, texto, cls) => '<th class="' + (cls || '') + ' ordenable' + (o.col === col ? ' activa' : '') + '" onclick="factHistOrdenar(\'' + col + '\')" title="Ordenar por ' + escapeHtmlAttr(texto) + '">' + texto + (o.col === col ? (o.dir < 0 ? ' ▼' : ' ▲') : '') + '</th>';
+            html += '<table class="fact-tabla hist"><thead><tr>' + th('Proveedor', 'Proveedor', 'w') + th('NumeroFactura', 'Factura') + th('FechaFactura', 'Fecha') + th('NumLineas', 'Pedidos', 'r') + th('Total', 'Total', 'r') + th('ImporteCliente', 'Cliente (sin IVA)', 'r') + th('Margen', 'Margen', 'r') + th('MargenPct', '%', 'r') + th('FechaTransferencia', 'Transferencia') + th('Avisos', 'Avisos', 'r') + '</tr></thead><tbody>';
             fs.forEach(f => {
                 const cli = factNum(f.ImporteCliente), mar = factNum(f.Margen);
                 const verificable = cli > 0 || mar !== 0;   // 0 / 0 = ninguna línea se pudo cotejar
