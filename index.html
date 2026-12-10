@@ -907,12 +907,12 @@
                 🔢 Recuento de palabras (PC)
             </label>
             <div style="display:flex;flex-direction:column;gap:7px;margin:4px 0 10px;font-size:0.85rem;color:#1e293b;">
-                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoVision" value="vision" style="width:17px;height:17px;margin-top:1px;"><span><b>Google Vision (OCR) + Haiku para el idioma</b> <span style="color:#16a34a;font-weight:600;">recomendado</span><br><span style="color:#64748b;font-size:0.8rem;">~5–10 s por cada 10 páginas · cuenta solo el idioma origen · las páginas que el OCR no sabe leer (manuscritos) van a Claude con la imagen</span></span></label>
-                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoClaude" value="claude" style="width:17px;height:17px;margin-top:1px;"><span>Claude con la imagen (transcripción)<br><span style="color:#64748b;font-size:0.8rem;">lento (2–3 min por cada 10 páginas) · solo para documentos manuscritos</span></span></label>
-                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoServidor" value="servidor" style="width:17px;height:17px;margin-top:1px;"><span>Servidor (Apps Script)<br><span style="color:#64748b;font-size:0.8rem;">sin claves · como hasta 3.10.57 (iLovePDF, 6 min) · el móvil usa siempre este</span></span></label>
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoVision" value="vision" style="width:17px;height:17px;margin-top:1px;" onchange="actualizarNotaMotorServidor()"><span><b>Google Vision (OCR) + Haiku para el idioma</b> <span style="color:#16a34a;font-weight:600;">recomendado</span><br><span style="color:#64748b;font-size:0.8rem;">~5–10 s por cada 10 páginas · cuenta solo el idioma origen · las páginas que el OCR no sabe leer (manuscritos) van a Claude con la imagen</span></span></label>
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoClaude" value="claude" style="width:17px;height:17px;margin-top:1px;" onchange="actualizarNotaMotorServidor()"><span>Claude con la imagen (transcripción)<br><span style="color:#64748b;font-size:0.8rem;">lento (2–3 min por cada 10 páginas) · solo para documentos manuscritos</span></span></label>
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;"><input type="radio" name="motorRecuento" id="motorRecuentoServidor" value="servidor" style="width:17px;height:17px;margin-top:1px;" onchange="actualizarNotaMotorServidor()"><span>Servidor (Apps Script)<br><span style="color:#64748b;font-size:0.8rem;">sin claves · como hasta 3.10.57 (iLovePDF, 6 min) · el móvil usa siempre este</span><span id="motorServidorNota" style="display:block;color:#b45309;font-size:0.8rem;font-weight:600;"></span></span></label>
             </div>
             <label for="visionApiKey" style="display:block; font-size:0.82rem; color:#475569; margin-top:6px; margin-bottom:4px;">Clave API de Google Cloud Vision (console.cloud.google.com → APIs y servicios → Credenciales)</label>
-            <input type="password" id="visionApiKey" class="config-input" placeholder="AIza…" autocomplete="off" style="max-width:520px;">
+            <input type="password" id="visionApiKey" class="config-input" placeholder="AIza…" autocomplete="off" style="max-width:520px;" oninput="actualizarNotaMotorServidor()">
             <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">
                 Se guarda solo en este navegador. Restríngela a esta web y a la Cloud Vision API. 1.000 páginas al mes gratis; después 1,50 $ por cada 1.000. Los documentos se procesan en servidores de la UE y no se almacenan.
             </div>
@@ -1941,13 +1941,13 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.1';
-        const HTML_DATE = '08/12/2026';
+        const HTML_VERSION = '3.11.4';
+        const HTML_DATE = '10/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
         // v3.10.57: 3.7.90 = el servidor guarda el recuento antes de responder.
-        const API_MIN_VERSION = '3.7.109';   // v3.10.82: palabras escritas a mano en el _RECUENTO.xlsx (total en H, por archivo en ⚙)
+        const API_MIN_VERSION = '3.7.112';   // v3.11.4: referencias sin letra («1210-02») y cruce tolerante de pedidos
         const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
         // State
@@ -2112,10 +2112,18 @@
 
             // v3.10.58: recuento en el navegador (clave de Claude, paralelismo) · v3.11.0: motor y clave de Vision
             try {
-                const motor = (document.querySelector('input[name="motorRecuento"]:checked') || {}).value;
-                if (motor === 'vision' || motor === 'claude' || motor === 'servidor') { localStorage.setItem('tradutema_motor_recuento', motor); localStorage.setItem('tradutema_nav_count', motor === 'servidor' ? '0' : '1'); }
+                let motor = (document.querySelector('input[name="motorRecuento"]:checked') || {}).value;
                 const vEl = document.getElementById('visionApiKey');
-                if (vEl) { const v = (vEl.value || '').trim(); if (v) localStorage.setItem('tradutema_vision_key', v); else localStorage.removeItem('tradutema_vision_key'); }
+                const vKey = vEl ? (vEl.value || '').trim() : '';
+                // v3.11.2: «Servidor» con una clave de Vision guardada es el caso real del 8–9/12 (la clave
+                // estaba y no se usaba). Con clave, el motor es Vision; el servidor queda para cuando no hay clave.
+                if (motor === 'servidor' && vKey) {
+                    motor = 'vision';
+                    const rV = document.getElementById('motorRecuentoVision'); if (rV) rV.checked = true;
+                    _avisoMotorCambiado = 'Motor de recuento: Google Vision + Haiku (hay clave de Vision guardada). Para contar en el servidor, vacía la clave de Vision.';
+                }
+                if (motor === 'vision' || motor === 'claude' || motor === 'servidor') { localStorage.setItem('tradutema_motor_recuento', motor); localStorage.setItem('tradutema_nav_count', motor === 'servidor' ? '0' : '1'); }
+                if (vEl) { if (vKey) localStorage.setItem('tradutema_vision_key', vKey); else localStorage.removeItem('tradutema_vision_key'); }
                 const kEl = document.getElementById('claudeApiKey');
                 if (kEl) { const k = (kEl.value || '').trim(); if (k) localStorage.setItem('tradutema_claude_key', k); else localStorage.removeItem('tradutema_claude_key'); }
                 const pEl = document.getElementById('navCountParallel');
@@ -2125,6 +2133,19 @@
 
             document.getElementById('configSection').style.display = 'none';
             loadData();
+            if (_avisoMotorCambiado) {   // v3.11.2: después del «Cargando…» de loadData
+                const aviso = _avisoMotorCambiado; _avisoMotorCambiado = '';
+                setTimeout(() => { showStatus('⚙️ ' + aviso, 'warning'); setTimeout(hideStatus, 9000); }, 1500);
+            }
+        }
+        let _avisoMotorCambiado = '';   // v3.11.2
+        // v3.11.2: bajo «Servidor (Apps Script)»: aviso cuando hay clave de Vision que no se usaría
+        function actualizarNotaMotorServidor() {
+            const n = document.getElementById('motorServidorNota'); if (!n) return;
+            const vEl = document.getElementById('visionApiKey');
+            const hayClave = !!(vEl && (vEl.value || '').trim());
+            const rS = document.getElementById('motorRecuentoServidor');
+            n.textContent = (hayClave && rS && rS.checked) ? '⚠️ Con este motor la clave de Vision no se usa: al guardar se pasará a Google Vision + Haiku' : '';
         }
 
         // v3.10.96: Ajustes solo se cerraba con "Guardar" (abajo del todo)
@@ -2139,6 +2160,7 @@
                 const rEl = document.getElementById('motorRecuento' + motor.charAt(0).toUpperCase() + motor.slice(1)); if (rEl) rEl.checked = true;
                 const vEl = document.getElementById('visionApiKey'); if (vEl) vEl.value = visionKey();
                 const vSt = document.getElementById('visionKeyStatus'); if (vSt) vSt.textContent = '';
+                actualizarNotaMotorServidor();   // v3.11.2
                 const kEl = document.getElementById('claudeApiKey'); if (kEl) kEl.value = navCountKey();
                 const pEl = document.getElementById('navCountParallel'); if (pEl) pEl.value = navCountParallel();
                 const st = document.getElementById('navCountKeyStatus'); if (st) st.textContent = '';
@@ -4111,9 +4133,10 @@
                     }
                     // Una referencia de cotización busca una COTIZACIÓN. Si no
                     // hay pedido, lo natural es abrirla, no quedarse en blanco.
-                    const refCot = (q || '').match(/^(\d{4}-\d{2}-[mw])$/i);
+                    // v3.11.4: con o sin la letra del canal («1210-02» desde 3.7.112; «1210-02-W» las antiguas)
+                    const refCot = (q || '').trim().match(/^(\d{4}-\d{2,3})(?:-[a-z])?$/i);
                     if (refCot) {
-                        const ref = refCot[1].toUpperCase();
+                        const ref = (q || '').trim().toUpperCase();
                         msg += '<div style="margin-top:14px;color:#555;">' + ref + ' es una referencia de cotización. ' +
                             'Puede que aún no tenga pedido.</div>' +
                             '<button onclick="loadBudget(\'' + ref + '\')" ' +
@@ -6285,17 +6308,18 @@
         }
 
         // ====== v3.10.87: COMPROBACIÓN BÁSICA DE EMAIL Y TELÉFONO ======
-        // Email: algo@algo.algo (admite "Nombre <email>"). Teléfono: solo dígitos, espacios y el + del prefijo.
+        // Email: algo@algo.algo (admite "Nombre <email>"). Teléfono: dígitos, espacios, el + del prefijo y,
+        // desde 3.11.3, guiones, paréntesis y puntos («+1 (517) 29756-93», «06.12.34.56.78»); al menos 6 dígitos.
         function emailValido(v) {
             const e = (typeof extractEmail === 'function') ? extractEmail(String(v || '')) : String(v || '').trim();
             return !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
         }
         function telefonoValido(v) {
             const t = String(v || '').trim();
-            return /^\+?[\d ]+$/.test(t) && (t.replace(/\D/g, '').length >= 6);
+            return /^[\d\s().\-+]+$/.test(t) && (t.match(/\+/g) || []).length <= 1 && (t.replace(/\D/g, '').length >= 6);
         }
         const AVISO_EMAIL = 'Email no válido: tiene que ser nombre@dominio.ext';
-        const AVISO_TELEFONO = 'Teléfono no válido: solo números, espacios y el + del prefijo';
+        const AVISO_TELEFONO = 'Teléfono no válido: números, espacios, guiones, paréntesis, puntos y el + del prefijo (mínimo 6 cifras)';
         // Marca el campo (borde rojo) y escribe el aviso debajo; vacío = sin marca
         function marcarCampo(input, valido, avisoEl, texto) {
             if (!input) return;
@@ -9739,6 +9763,8 @@
             const failedCount = Array.isArray(res.failedPages) ? res.failedPages.length : 0;
             const _otros = formatOtrosIdiomas(res.otrosIdiomas);
             let texto = (res.totalWords || 0).toLocaleString('es-ES') + ' palabras · ' + totalPages + ' págs';
+            const motorTxt = res.motor ? textoMotorRecuento(res.motor) : '';   // v3.11.2
+            if (motorTxt) texto += ' · ' + (res.motor.id === 'vision' ? '📷 Vision' : (res.motor.id === 'claude' ? '🤖 Claude' : '🖥️ servidor'));
             if (failedCount > 0) texto += ' · ⚠️ ' + failedCount + ' pág. fallaron';
             else if ((res.totalWords || 0) === 0 && totalPages > 0) texto += ' · ⚠️ 0 palabras';
             job.resultado = { palabras: res.totalWords || 0, paginas: totalPages, texto: texto };
@@ -9771,7 +9797,7 @@
             const pagsTxt = `${totalPages} páginas` + (enBlanco ? ` (${enBlanco} en blanco)` : '');
             if (failedCount > 0) {
                 const okPages = totalPages - failedCount;
-                const msg = `⚠️ ${id} · Análisis parcial: ${okPages}/${totalPages} páginas procesadas (${failedCount} fallaron) · ${res.totalWords} palabras. ` +
+                const msg = `⚠️ ${id} · Análisis parcial: ${okPages}/${totalPages} páginas procesadas (${failedCount} fallaron) · ${res.totalWords} palabras` + (motorTxt ? ` · ${motorTxt}` : '') + `. ` +
                     `Falló: ${resumenFallos(res.failedPages)}. Reanaliza desde el paso 2; si sigue igual, escribe el recuento a mano en ⚙ del archivo.`;
                 showBgBanner('warning', msg, false);
                 showGlobalAnalysisBanner('warning', msg);
@@ -9784,17 +9810,18 @@
                     msg += sinOrigen ? `: en ${sinOrigen} página(s) Claude no ha encontrado texto en ${budgetData.sourceLang}` + (_otros ? ` (hay aprox. ${_otros.texto})` : '') + '.' : '.';
                     msg += ` Comprueba el idioma origen y la legibilidad del escaneado; el panel Proceso tiene el detalle por página.`;
                 }
+                if (motorTxt) msg += ` · ${motorTxt}`;   // v3.11.2
                 showBgBanner('error', msg, false);
                 showGlobalAnalysisBanner('error', msg);
             } else if (_otros) {
                 const pg = res.paginasOtroIdioma ? ` (${res.paginasOtroIdioma} de ${totalPages} páginas no aportan palabras al recuento)` : '';
-                const msg = `✓ ${id} · ${budgetData.wordCount} palabras en ${budgetData.sourceLang} · ${pagsTxt}. ` +
+                const msg = `✓ ${id} · ${budgetData.wordCount} palabras en ${budgetData.sourceLang} · ${pagsTxt}` + (motorTxt ? ` · ${motorTxt}` : '') + `. ` +
                             `Además hay aprox. ${_otros.texto}, que NO se contabilizan${pg}.`;
                 showBgBanner('info', msg, false);
                 showGlobalAnalysisBanner('info', msg);
             } else {
                 const msg = (opts.prefijo || '✓ ') + `${id} · ${budgetData.wordCount} palabras · ${pagsTxt}` +
-                    (opts.metodo ? ` · ${countMethodLabel(budgetData.countMethodUsed || countMethod(), budgetData.sourceLang)}` : '');
+                    (motorTxt ? ` · ${motorTxt}` : (opts.metodo ? ` · ${countMethodLabel(budgetData.countMethodUsed || countMethod(), budgetData.sourceLang)}` : ''));   // v3.11.2
                 showBgBanner('success', msg, false);
                 showGlobalAnalysisBanner('success', msg);
                 if (opts.refrescarPresupuesto) { try { refreshQuoteAfterFileChange(); } catch (e) {} }
@@ -10220,7 +10247,8 @@
                         totalPages: claudeResult.totalPages || totalPages, failedPages: claudeResult.failedPages || [],
                         otrosIdiomas: claudeResult.otrosIdiomas || null, paginasOtroIdioma: claudeResult.paginasOtroIdioma,
                         paginasEnBlanco: claudeResult.paginasEnBlanco || 0, preparacion: claudeResult.preparacion || null,   // v3.10.98
-                        countMethodUsed: claudeResult.countMethodUsed || 'claude', fileSettings: initialFileSettings
+                        countMethodUsed: claudeResult.countMethodUsed || 'claude', fileSettings: initialFileSettings,
+                        motor: infoMotorDe(claudeResult)   // v3.11.2
                     };
                     // ----- guardar -----
                     // Apps Script 3.7.90+: la hoja y los TXT ya están escritos por el
@@ -11467,6 +11495,10 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 if (r.ok) {
                     const leido = r.anotacion && r.anotacion.text ? r.anotacion.text.replace(/\s+/g, ' ').trim() : '';
                     st.textContent = '✓ clave válida · Cloud Vision API' + (leido ? ' · ha leído «' + leido.slice(0, 40) + '»' : ''); st.style.color = '#16a34a';
+                    // v3.11.2: una clave que funciona es para usarla: el motor pasa a Vision (se guarda con «Guardar»)
+                    const rV = document.getElementById('motorRecuentoVision');
+                    if (rV && !rV.checked) { rV.checked = true; st.textContent += ' · motor marcado: Google Vision + Haiku (pulsa Guardar)'; }
+                    actualizarNotaMotorServidor();
                 } else { st.textContent = '✗ ' + _visionMensaje(r); st.style.color = '#b91c1c'; }
             } catch (e) { st.textContent = '✗ ' + ((e && e.message) || e); st.style.color = '#b91c1c'; }
         }
@@ -11676,6 +11708,9 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const countId = nuevoCountId();
             job.bg.countId = countId;
             const porArchivos = Array.isArray(p.files) && p.files.length > 0;
+            // v3.11.2: qué motor toca y, si no es el navegador, por qué (va al aviso final y al panel)
+            let navegadorFallo = '', motorNota = '';
+            if (!(porArchivos && navCountDisponible() && !p.sinNavegador)) motorNota = motivoServidor(porArchivos);
             // v3.10.58: recuento en el navegador (Ajustes: clave de Claude) cuando
             // tenemos aquí los archivos. Si no se puede (tipo de archivo, clave
             // rechazada…), sigue por el servidor como siempre.
@@ -11683,6 +11718,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 const rn = await contarEnNavegador(job, p);
                 if (rn.ok) {
                     const res = rn.res;
+                    res._motor = res.countMethodUsed === 'vision' ? 'vision' : 'claude';   // v3.11.2
+                    res._motorMs = (res._perf && res._perf.totalMs) || 0;
                     if (res._perf) {
                         logPerfToConsole(res._perf, (p.etiqueta || 'Recuento') + ' · navegador');
                         if (p.budgetId) {
@@ -11693,6 +11730,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     return { ok: true, res: res, countId: countId, perdida: false, navegador: true };
                 }
                 if (!rn.fallbackServidor) return { ok: false, error: rn.error, perdida: false };
+                navegadorFallo = rn.error || 'fallo en el navegador';   // v3.11.2
             }
             if (!enMarcha(job)) return { ok: false, error: 'Detenido por el usuario', perdida: false };   // v3.10.64
             const numFiles = porArchivos ? p.files.length : (p.numFiles || 0);
@@ -11703,7 +11741,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 : { action: 'reanalyzeFolder', folderId: p.folderId, budgetId: p.budgetId, sourceLang: p.sourceLang,
                     internalComments: p.internalComments || '', fileSettings: p.fileSettings || {}, countMethod: 'claude', countId: countId };
             const kA = job.k('analyze' + (p.intento && p.intento > 1 ? p.intento : ''));
-            prodLogStart(kA, `${p.budgetId} · ${porArchivos ? 'Analizando' : 'Reanalizando'} ${numFiles || ''} archivo(s) en el servidor (Claude)` + (p.intento > 1 ? ' · reintento' : ''));
+            prodLogStart(kA, `${p.budgetId} · ${porArchivos ? 'Analizando' : 'Reanalizando'} ${numFiles || ''} archivo(s) en el servidor (Claude)` + (p.intento > 1 ? ' · reintento' : '')
+                + (navegadorFallo ? ` · el navegador no pudo contar (${escapeHtml(navegadorFallo)})` : (motorNota ? ` · ${escapeHtml(motorNota)}` : '')));   // v3.11.2
             const t0 = Date.now();
             const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
             let terminado = false, esperaHoja = null;
@@ -11807,7 +11846,32 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     }
                 }).catch(() => {});
             }
+            // v3.11.2: para el aviso final
+            res._motor = 'servidor'; res._motorMs = (res._perf && res._perf.totalMs) || 0;
+            res._navegadorFallo = navegadorFallo; res._motorNota = motorNota;
             return { ok: true, res: res, countId: countId, perdida: false };
+        }
+        // v3.11.2: por qué un recuento va al servidor y no al navegador (texto para el aviso y el panel)
+        function motivoServidor(porArchivos) {
+            if (!porArchivos) return navCountEnabled() ? 'los archivos no están en este navegador (sin carpeta local)' : '';
+            const m = motorRecuento();
+            if (m === 'servidor') return visionKey() ? 'Ajustes: motor «Servidor» elegido, la clave de Vision no se usa' : 'Ajustes: motor «Servidor»';
+            if (m === 'vision' && !visionKey()) return 'sin clave de Vision en este navegador';
+            if (m === 'claude' && !navCountKey()) return 'sin clave de Claude en este navegador';
+            return '';
+        }
+        // v3.11.2: { id, ms, fallo, nota } a partir de la respuesta del recuento
+        function infoMotorDe(r) {
+            r = r || {};
+            return { id: r._motor || 'servidor', ms: r._motorMs || 0, fallo: r._navegadorFallo || '', nota: r._motorNota || '' };
+        }
+        function textoMotorRecuento(m) {
+            if (!m) return '';
+            const seg = m.ms ? ' ' + (m.ms < 10000 ? (m.ms / 1000).toFixed(1).replace('.', ',') : String(Math.round(m.ms / 1000))) + ' s' : '';
+            let t = m.id === 'vision' ? '📷 Google Vision + Haiku' + seg : (m.id === 'claude' ? '🤖 Claude con la imagen' + seg : '🖥️ servidor (Apps Script)' + seg);
+            if (m.fallo) t += ' · ⚠️ el navegador no pudo contar (' + m.fallo + ')';
+            else if (m.nota) t += ' · ⚠️ ' + m.nota;
+            return t;
         }
 
         // (v3.10.80: la ficha Excel local con la cotización y las tarifas,
@@ -11927,7 +11991,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     analysis: data.analysis || [], totalWords: data.totalWords || 0, totalPages: data.totalPages || 0,
                     failedPages: data.failedPages || [], otrosIdiomas: data.otrosIdiomas || null, paginasOtroIdioma: data.paginasOtroIdioma,
                     paginasEnBlanco: data.paginasEnBlanco || 0, preparacion: data.preparacion || null,   // v3.10.98
-                    countMethodUsed: data.countMethodUsed || countMethod(), fileSettings: data.fileSettings || null
+                    countMethodUsed: data.countMethodUsed || countMethod(), fileSettings: data.fileSettings || null,
+                    motor: infoMotorDe(data)   // v3.11.2
                 };
                 // Apps Script anterior a 3.7.90 con archivos en memoria: guarda el navegador
                 if (tieneArchivos && !data.savedByServer && !data._recovered) {
@@ -14800,7 +14865,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             }
             // v3.10.87: un contacto escrito pero mal formado no se guarda en la hoja sin avisar
             const _wa = (document.getElementById('clientWhatsApp') ? document.getElementById('clientWhatsApp').value : '').trim();
-            if (_wa && !telefonoValido(_wa)) faltan.push('un WhatsApp válido (solo números, espacios y el + del prefijo) o deja el campo vacío');
+            if (_wa && !telefonoValido(_wa)) faltan.push('un WhatsApp válido (números, espacios, guiones, paréntesis y el + del prefijo) o deja el campo vacío');
             const _em = (document.getElementById('clientEmail') ? document.getElementById('clientEmail').value : '').trim();
             if (channel !== 'email_enviar' && _em && !emailValido(_em)) faltan.push('un email válido (nombre@dominio) o deja el campo vacío');
             try { marcarContactoCliente(); } catch (e) {}
@@ -15557,7 +15622,8 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         }
         function factExtraerConRegex(texto) {
             const lineas = [];
-            const rePres = /\b(\d{4}-\d{2,3}-[WMF])\b/i, rePed = /\b(9\d{4}|\d{6})\b/, reImp = /(\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+\.\d{2})\s*(?:€|EUR)?/g;
+            // v3.11.4: la referencia con o sin letra («1210-02-W» / «1210-02»); una fecha («2026-12-10») no lo es
+            const rePres = /(?<![\d-])(\d{4}-\d{2,3}(?:-[WMF])?)(?![-\/.,]?\d)(?![A-Za-z])/i, rePed = /\b(9\d{4}|\d{6})\b/, reImp = /(\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+\.\d{2})\s*(?:€|EUR)?/g;
             let total = 0, numero = '', fecha = '', iban = '', nif = '', pendiente = null;   // pendiente: línea con importe y sin referencia (la referencia puede venir en la línea siguiente)
             texto.split('\n').forEach(l => {
                 const imps = [...l.matchAll(reImp)].map(m => factNum(m[1]));
