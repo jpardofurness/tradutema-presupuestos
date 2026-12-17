@@ -999,6 +999,9 @@
                             <button onclick="syncWooCommerce()" style="padding:6px 14px;background:#7c3aed;color:white;border:none;border-radius:6px;font-size:0.8rem;cursor:pointer;font-weight:600;">
                                 🔄 Sincronizar
                             </button>
+                            <button id="wooDiagBtn" onclick="probarWooCommerce()" title="Pide un pedido a la API de WooCommerce y dice si contesta, en cuánto tiempo y cuál es el último pedido que ve" style="padding:6px 10px;background:#ede9fe;color:#6b21a8;border:1px solid #d5b8ff;border-radius:6px;font-size:0.8rem;cursor:pointer;font-weight:600;">
+                                🩺 Probar
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1828,6 +1831,11 @@
                     💾 Guardar y Enviar Email
                 </button>
             </div>
+            <!-- v3.11.9: anotar un envío que ya se hizo (desde Outlook, o un envío que no quedó anotado en la hoja) -->
+            <div id="marcarEnviadoLinea" style="text-align:right;margin-top:6px;font-size:.82rem;color:#64748b;">
+                ¿Ya lo enviaste por tu cuenta o el envío no quedó anotado?
+                <a href="#" id="marcarEnviadoLink" onclick="marcarComoEnviado(); return false;" style="color:#2563eb;font-weight:600;">✔ Marcar como enviado (sin reenviar)</a>
+            </div>
 
             <!-- Historial de envíos al cliente -->
             <div id="clientSendHistoryContainer" class="client-send-history hidden"></div>
@@ -1949,8 +1957,8 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.8';
-        const HTML_DATE = '10/12/2026';
+        const HTML_VERSION = '3.11.11';
+        const HTML_DATE = '17/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -2924,26 +2932,80 @@
         }
 
         // ====== SINCRONIZACIÓN WOOCOMMERCE ======
+        // v3.11.11: ¿contesta la API de WooCommerce? (acción wooDiagnostico de 3.7.118)
+        async function probarWooCommerce() {
+            const statusEl = document.getElementById('wooSyncStatus');
+            const btn = document.getElementById('wooDiagBtn');
+            if (btn) btn.disabled = true;
+            if (statusEl) statusEl.textContent = '🩺 Preguntando a WooCommerce…';
+            try {
+                const d = await apiPost({ action: 'wooDiagnostico' });
+                if (d && d.success) {
+                    const p = d.ultimoPedido;
+                    const seg = d.ms ? (d.ms / 1000).toFixed(1).replace('.', ',') + ' s' : '';
+                    const fecha = p && p.fecha ? new Date(p.fecha).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                    const txt = '✓ WooCommerce contesta (' + (d.httpCode || 200) + (seg ? ', ' + seg : '') + ')' + (p ? ' · último pedido #' + p.id + (fecha ? ' del ' + fecha : '') + (p.estado ? ' (' + p.estado + ')' : '') : ' · sin pedidos') + (d.clave ? ' · clave …' + d.clave : '');
+                    if (statusEl) statusEl.textContent = txt;
+                    showStatus(txt, 'success'); setTimeout(hideStatus, 8000);
+                } else {
+                    const txt = '⚠️ ' + ((d && d.error) || 'WooCommerce no contesta') + (d && d.clave ? ' · clave …' + d.clave : '');
+                    if (statusEl) statusEl.textContent = txt;
+                    showStatus(txt + ' — con este fallo ningún pedido se vincula ni la caché de pedidos se actualiza. Comprueba en WooCommerce → Ajustes → Avanzado → REST API que la clave sigue existiendo con permisos de lectura/escritura.', 'error');
+                }
+                return d;
+            } catch (e) {
+                const txt = '⚠️ Sin respuesta del servidor: ' + (e.message || e);
+                if (statusEl) statusEl.textContent = txt;
+                showStatus(txt, 'error');
+                return null;
+            } finally { if (btn) btn.disabled = false; }
+        }
+        // v3.11.10: última sincronización (hora y resultado) para el listado y para no repetirla cada pocos segundos
+        let _wooSyncUltimo = { ts: 0, linked: 0, error: '', enCurso: false };
+        async function sincronizarPedidosSiToca(minutos, recargarSiVincula) {
+            if (_wooSyncUltimo.enCurso) return null;
+            if (minutos > 0 && Date.now() - _wooSyncUltimo.ts < minutos * 60 * 1000) return null;
+            const r = await syncWooCommerce(true);
+            if (r && r.linked > 0 && recargarSiVincula) {
+                try { if (typeof loadAllBudgets === 'function') await loadAllBudgets(true); } catch (e) {}
+            }
+            try { updateLoadAllBudgetsBar(); } catch (e) {}
+            return r;
+        }
+        function textoSyncPedidos() {
+            const u = _wooSyncUltimo;
+            if (u.enCurso) return '🛒 buscando pedidos nuevos…';
+            if (!u.ts) return '';
+            const hora = new Date(u.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            if (u.error) return '🛒 pedidos: ⚠️ ' + u.error + ' · ' + hora;
+            const rev = (typeof u.pedidos === 'number') ? ' (' + u.pedidos + ' revisado' + (u.pedidos === 1 ? '' : 's') + ')' : '';   // v3.11.11
+            return '🛒 pedidos: ' + (u.linked > 0 ? u.linked + ' vinculado' + (u.linked > 1 ? 's' : '') : 'sin novedades') + rev + ' · ' + hora;
+        }
         async function syncWooCommerce(silent = false) {
             const days = parseInt(document.getElementById('wooSyncDays')?.value || '3');
             const statusEl = document.getElementById('wooSyncStatus');
             
             if (!silent) showStatus('Sincronizando con WooCommerce...', 'loading');
             if (statusEl) statusEl.textContent = 'Sincronizando...';
+            _wooSyncUltimo.enCurso = true;   // v3.11.10
+            try { updateLoadAllBudgetsBar(); } catch (e) {}
             
             try {
                 const data = await apiPost({ action: 'syncWooOrders', days: days });
                 
                 if (data.success) {
                     const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    // v3.11.11: cuántos pedidos ha revisado el servidor (3.7.118); 0 con pedidos recientes = algo no va
+                    const revisados = (typeof data.pedidos === 'number') ? ` · ${data.pedidos} pedido${data.pedidos === 1 ? '' : 's'} revisado${data.pedidos === 1 ? '' : 's'} (${data.dias || days} días)` : '';
                     const msg = data.linked > 0
-                        ? `✅ ${data.linked} cotización(es) vinculada(s) · ${now}`
-                        : `✓ Sin coincidencias nuevas · ${now}`;
+                        ? `✅ ${data.linked} cotización(es) vinculada(s)${revisados} · ${now}`
+                        : `✓ Sin coincidencias nuevas${revisados} · ${now}`;
                     if (statusEl) statusEl.textContent = msg;
+                    _wooSyncUltimo = { ts: Date.now(), linked: data.linked || 0, error: '', enCurso: false, pedidos: (typeof data.pedidos === 'number') ? data.pedidos : null };   // v3.11.10/11
                     if (!silent) {
                         showStatus(data.linked > 0
-                            ? `✓ ${data.linked} cotización(es) vinculada(s) con pedidos WooCommerce`
-                            : '✓ Sincronización completada — sin coincidencias nuevas', 'success');
+                            ? `✓ ${data.linked} cotización(es) vinculada(s) con pedidos WooCommerce${revisados}`
+                            : '✓ Sincronización completada — sin coincidencias nuevas' + revisados, 'success');
                         setTimeout(hideStatus, 3000);
                         // Recargar lista si estamos en la pantalla de presupuestos
                         if (document.getElementById('budgetListScreen') &&
@@ -2951,13 +3013,21 @@
                             await loadBudgets();
                         }
                     }
+                    return data;   // v3.11.10
                 } else {
-                    if (statusEl) statusEl.textContent = '⚠️ Error al sincronizar';
+                    if (statusEl) statusEl.textContent = '⚠️ ' + (data.error || 'Error al sincronizar');   // v3.11.11: el error real
                     if (!silent) showStatus('Error WooCommerce: ' + data.error, 'error');
+                    _wooSyncUltimo = { ts: Date.now(), linked: 0, error: data.error || 'error al sincronizar', enCurso: false };
+                    return data;
                 }
             } catch (error) {
                 if (statusEl) statusEl.textContent = '⚠️ Error de conexión';
                 if (!silent) showStatus('Error: ' + error.message, 'error');
+                _wooSyncUltimo = { ts: Date.now(), linked: 0, error: 'sin conexión (' + (error.message || error) + ')', enCurso: false };
+                return null;
+            } finally {
+                _wooSyncUltimo.enCurso = false;
+                try { updateLoadAllBudgetsBar(); } catch (e) {}
             }
         }
 
@@ -2983,6 +3053,8 @@
 
             resetBudgetFilters();   // v3.7.89
             await loadBudgets();
+            // v3.11.10: pedidos nuevos en segundo plano (si hace más de 10 min); si vincula alguno, el listado se recarga
+            try { sincronizarPedidosSiToca(10, true); } catch (e) {}
         }
 
         // ====== PROVIDERS CONSULT (v3.10.24: agrupada por persona) ======
@@ -5082,16 +5154,26 @@
             } else if (budgetsShowingAll && allBudgets.length) {
                 // v3.10.52: copia local completa — se dice cuándo se actualizó
                 const cuando = budgetsAllSavedAt ? textoHace(Date.now() - budgetsAllSavedAt) : '';
+                const txtSync = (typeof textoSyncPedidos === 'function') ? textoSyncPedidos() : '';   // v3.11.10
                 bar.innerHTML = `<b>${allBudgets.length}</b> presupuestos` +
                     (cuando ? ` · copia local actualizada ${cuando}` : '') +
+                    (txtSync ? ' · ' + txtSync : '') +
                     (budgetsRefreshing ? ' · <span class="spinner dark" style="width:10px;height:10px;"></span> actualizando…'
-                                       : ` · <a href="#" onclick="loadAllBudgets(); return false;" title="Volver a descargar el listado completo">⟳ actualizar</a>`);
+                                       : ` · <a href="#" onclick="actualizarListadoYPedidos(); return false;" title="Buscar pedidos nuevos en WooCommerce (los de los últimos días) y volver a descargar el listado">⟳ actualizar (pedidos + listado)</a>`);
                 bar.style.display = 'block';
             } else {
                 bar.style.display = 'none';
             }
         }
 
+        // v3.11.10: «⟳ actualizar» del listado: primero los pedidos de WooCommerce (vincula los que lleven una
+        // referencia pendiente), luego el listado completo. Antes solo bajaba el listado y los pedidos nuevos no
+        // aparecían hasta el día siguiente o hasta pulsar «🔄 Sincronizar» en Inicio.
+        async function actualizarListadoYPedidos() {
+            if (budgetsLoadingAll) return;
+            try { await sincronizarPedidosSiToca(0, false); } catch (e) {}
+            return loadAllBudgets();
+        }
         async function loadAllBudgets(silencioso) {
             if (budgetsLoadingAll) return;   // v3.7.91: ya en curso
             budgetsLoadingAll = true;
@@ -6039,9 +6121,9 @@
                 _wooAutoSyncLanzado = true;
                 let _ultimoSync = 0;
                 try { _ultimoSync = parseInt(localStorage.getItem('tradutema_woo_autosync_ts') || '0', 10); } catch (e) {}
-                if (Date.now() - _ultimoSync > 24 * 3600 * 1000) {
+                if (Date.now() - _ultimoSync > 30 * 60 * 1000) {   // v3.11.10: 30 min (antes 24 h: los pedidos del día no se vinculaban)
                     try { localStorage.setItem('tradutema_woo_autosync_ts', String(Date.now())); } catch (e) {}
-                    setTimeout(() => syncWooCommerce(true), 2000);
+                    setTimeout(() => sincronizarPedidosSiToca(0, true), 2000);
                 }
             }
         }
@@ -8754,6 +8836,48 @@
             actualizarBotonEnvioCliente();
             ejecutarTrabajoEnviarCliente(job);   // sin await: el presupuesto se puede dejar
         }
+        // v3.11.9: anotar un envío que ya se hizo, sin reenviar nada: importe, plazo y mensaje tal como están en
+        // pantalla (saveClientData), historial con la fecha y hora reales y estado 2-Presupuesto Enviado.
+        async function marcarComoEnviado() {
+            const idFlujo = budgetData.id;
+            if (!idFlujo) { showStatus('Primero crea la carpeta del presupuesto', 'warning'); setTimeout(hideStatus, 3000); return false; }
+            const email = extractEmail((budgetData.clientEmail || '').trim());
+            const whatsapp = (budgetData.clientWhatsApp || '').trim();
+            const tipo = email ? 'email' : (whatsapp ? 'whatsapp' : '');
+            const destinatario = email || whatsapp;
+            if (!tipo) { showStatus('Añade el email o el WhatsApp del cliente (paso 1) para anotar el envío', 'warning'); setTimeout(hideStatus, 4000); return false; }
+            const ahora = new Date(); const pad = n => String(n).padStart(2, '0');
+            const porDefecto = pad(ahora.getDate()) + '-' + pad(ahora.getMonth() + 1) + '-' + ahora.getFullYear() + ' ' + pad(ahora.getHours()) + ':' + pad(ahora.getMinutes());
+            const fecha = prompt('Anotar un envío que YA se hizo (no se reenvía nada).\n\nSe guardarán el importe (' + (getQuoteAmount() || '—') + ' €), el plazo y el mensaje tal como están ahora en pantalla, el envío por ' +
+                (tipo === 'email' ? 'email a ' + email : 'WhatsApp a ' + whatsapp) + ' y el estado «2-Presupuesto Enviado».\n\nFecha y hora del envío (dd-mm-aaaa hh:mm):', porDefecto);
+            if (fecha === null) return false;
+            const f = String(fecha).trim();
+            if (!/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$/.test(f)) { showStatus('Fecha no válida: usa dd-mm-aaaa hh:mm (por ejemplo ' + porDefecto + ')', 'warning'); setTimeout(hideStatus, 5000); return false; }
+            showStatus('Anotando el envío de ' + idFlujo + '…', 'loading');
+            try {
+                await saveClientData();
+                const h = await apiPost({ action: 'saveClientSendHistory', budgetId: idFlujo, tipo: tipo, destinatario: destinatario, fecha: f, forzar: true });
+                if (!h || !h.success) throw new Error((h && h.error) || 'no se pudo anotar el historial');
+                await updateBudgetStatusFE('2-Presupuesto Enviado', idFlujo);
+                const fechaAnotada = h.fechaEnvio || f;
+                if (sigueSiendo(idFlujo)) {
+                    if (!budgetData.historialCliente) budgetData.historialCliente = {};
+                    if (!budgetData.historialCliente[tipo]) budgetData.historialCliente[tipo] = [];
+                    budgetData.historialCliente[tipo].push({ fecha: fechaAnotada, destinatario: destinatario });
+                    budgetData.estado = '2-Presupuesto Enviado';
+                    completedSteps.add(5); updateProgressSteps();
+                    try { renderClientSendHistory(); } catch (e) {}
+                    try { updateBudgetSummaryBar(); } catch (e) {}
+                    showStatus('✓ Envío anotado: ' + idFlujo + ' → 2-Presupuesto Enviado · ' + (tipo === 'email' ? 'email' : 'WhatsApp') + ' ' + fechaAnotada, 'success'); setTimeout(hideStatus, 7000);
+                }
+                if (tipo === 'email') anotarEnvioClienteEnCopias(idFlujo, destinatario, fechaAnotada);
+                else { try { const b = (allBudgets || []).find(x => x.id === idFlujo); if (b) { b.estado = '2-Presupuesto Enviado'; if (typeof guardarCacheLocalPresupuestos === 'function') guardarCacheLocalPresupuestos(allBudgets, budgetsTotal, budgetsShowingAll); } } catch (e) {} }
+                return true;
+            } catch (error) {
+                showStatus('⚠️ No se ha podido anotar el envío de ' + idFlujo + ': ' + ((error && error.message) || error), 'error'); setTimeout(hideStatus, 9000);
+                return false;
+            }
+        }
         function trabajoEnvioClienteDe(budgetId) {
             return trabajos.find(t => t.tipo === 'enviarCliente' && t.budgetId === budgetId && enMarcha(t)) || null;
         }
@@ -8794,6 +8918,16 @@
                 if (!data || !data.success) throw new Error((data && data.error) || 'sin respuesta del servidor');
                 const fecha = data.fechaEnvio || '';
                 job.resultado = { texto: 'email enviado a ' + ctx.clientEmail + (data.duplicado ? ' (ya había salido: el servidor evitó el duplicado)' : '') + (data.aviso ? ' · ⚠️ ' + data.aviso : '') };
+                if (data.aviso) {
+                    // v3.11.9: el correo salió, pero la hoja no se pudo actualizar (3.7.117 lo dice): sin «¡Presupuesto
+                    // enviado!» ni estado local; aviso fijo con el remedio
+                    if (esAbierto(job)) {
+                        hideStatus();
+                        showStatus('⚠️ Email enviado a ' + ctx.clientEmail + ', pero ' + data.aviso + '. El presupuesto sigue en «0-Pendiente» en la hoja: pulsa «✔ Marcar como enviado (sin reenviar)» para dejarlo anotado.', 'warning');
+                    }
+                    faseTrabajo(job, 'hecho');
+                    return;
+                }
                 if (esAbierto(job)) {
                     if (fecha) {
                         if (!budgetData.historialCliente) budgetData.historialCliente = {};
