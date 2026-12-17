@@ -1957,7 +1957,7 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.11';
+        const HTML_VERSION = '3.11.12';
         const HTML_DATE = '17/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
@@ -8900,7 +8900,7 @@
         async function ejecutarTrabajoEnviarCliente(job) {
             const ctx = job.ctx;
             faseTrabajo(job, 'enviando', 'email a ' + ctx.clientEmail);
-            if (esAbierto(job)) showStatus('Enviando presupuesto al cliente… no repitas el envío', 'loading');
+            if (esAbierto(job)) showStatusTrabajo(job, 'Enviando presupuesto al cliente… no repitas el envío', 'loading');
             try {
                 // Reintentar es seguro: el servidor (3.7.94) no vuelve a enviar lo
                 // que ya envió con este sendId; con un servidor anterior, se
@@ -9728,7 +9728,16 @@
             }
             job.fase = fase; job.faseDesde = Date.now();
             if (detalle !== undefined) job.detalle = detalle || '';
-            if (!enMarcha(job)) job.fin = Date.now();
+            if (!enMarcha(job)) {
+                job.fin = Date.now();
+                // v3.11.12: si el aviso de la barra es de este trabajo y el presupuesto ya no está abierto, el flujo
+                // del trabajo no lo quitaría nunca («Enviando a Juan… no repitas el envío» girando en Inicio)
+                if (typeof _statusJid !== 'undefined' && _statusJid && _statusJid === job.jid && !esAbierto(job)) {
+                    if (fase === 'error') { showStatus('⚠️ ' + (job.budgetId ? job.budgetId + ': ' : '') + (job.error || 'el trabajo terminó con error') + ' (ver Proceso)', 'error'); setTimeout(hideStatus, 10000); }
+                    else if (fase === 'hecho' && job.resultado && job.resultado.texto) { showStatus('✓ ' + (job.budgetId ? job.budgetId + ': ' : '') + job.resultado.texto, 'success'); setTimeout(hideStatus, 6000); }
+                    else hideStatus();
+                }
+            }
             renderTrabajos();
             if (esAbierto(job)) {
                 // el presupuesto abierto refleja la fase: botones del paso 2 y
@@ -12914,7 +12923,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     faseTrabajo(job, 'enviando', etiqueta + lote.map(p => p.nombre).join(', '));
                     prodLogStart(job.k('lote' + li), `${ctx.budgetId} · Enviando solicitud de tasación a ${lote.map(p => p.nombre).join(', ')}` +
                         (lotes.length > 1 ? ` (${li * LOTE + 1}–${Math.min((li + 1) * LOTE, providers.length)} de ${providers.length})` : ''));
-                    if (esAbierto(job)) showStatus(`Enviando a ${lote.map(p => p.nombre).join(', ')} (${li * LOTE + 1}–${Math.min((li + 1) * LOTE, providers.length)} de ${providers.length})… no repitas el envío`, 'loading');
+                    if (esAbierto(job)) showStatusTrabajo(job, `Enviando a ${lote.map(p => p.nombre).join(', ')} (${li * LOTE + 1}–${Math.min((li + 1) * LOTE, providers.length)} de ${providers.length})… no repitas el envío`, 'loading');
                     // Sin reintento automático (v3.7.96): enviar correos no es
                     // idempotente. El candado de 2 min del backend protege si
                     // alguien reintenta a mano.
@@ -17049,14 +17058,22 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             else console.log(rows);
         }
 
+        let _statusJid = null;   // v3.11.12: jid del trabajo al que pertenece el aviso en pantalla (o null)
         function showStatus(msg, type) {
             const el = document.getElementById('statusMessage');
             el.className = 'status-message visible ' + type;
             el.innerHTML = type === 'loading' ? '<span class="spinner dark"></span> ' + msg : msg;
+            _statusJid = null;
+        }
+        // v3.11.12: aviso de un trabajo en marcha: se quita solo cuando el trabajo termina, aunque ya no esté abierto
+        function showStatusTrabajo(job, msg, type) {
+            showStatus(msg, type);
+            _statusJid = job && job.jid ? job.jid : null;
         }
 
         function hideStatus() {
             document.getElementById('statusMessage').classList.remove('visible');
+            _statusJid = null;
         }
 
         function showSuccess(title, subtitle, returnToHome = false) {
