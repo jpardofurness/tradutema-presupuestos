@@ -530,8 +530,13 @@
         .lang-toggle button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
         .lang-toggle button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
         .lang-toggle button.active { background: var(--tradutema-blue); color: white; border-color: var(--tradutema-blue); }
-        .lang-toggle .btn-regenerate { margin-left: 12px; border-radius: var(--radius-sm); background: #f8f9fa; color: var(--text-secondary); font-size: 0.75rem; }
-        .lang-toggle .btn-regenerate:hover { background: #e9ecef; color: var(--text-primary); }
+        /* v3.11.14: Español · English · 🌐 Otro idioma (desplegable) · nota */
+        .lang-toggle button:nth-child(2) { border-radius: 0; }
+        .lang-toggle .otro-idioma { padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: white; font-family: inherit; font-size: 0.8rem; cursor: pointer; color: var(--text-primary); max-width: 180px; }
+        .lang-toggle .otro-idioma.active { background: var(--tradutema-blue); color: white; border-color: var(--tradutema-blue); }
+        .lang-toggle .lang-nota { margin-left: 12px; align-self: center; font-size: 0.74rem; color: #64748b; }
+        .msg-aviso-rehecho { margin-top: 6px; font-size: 0.78rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 10px; }
+        .msg-estado-editado { margin-top: 4px; font-size: 0.74rem; color: #64748b; }
         
         /* QUOTE FORM */
         .quote-row { display: flex; gap: 12px; }
@@ -741,6 +746,14 @@
         .prov-row .pt { font-size:0.76rem; font-weight:600; color:#16a34a; white-space:nowrap; }
         .prov-row .pt .vacio, .prov-row .pt.vacio { color:#b45309; font-weight:500; }
         .prov-row .provider-edit-btn { padding:0 4px; font-size:0.9rem; }
+        /* v3.11.13: ya se le envió la solicitud (paso 3): tick verde en la casilla, fila verde claro y fecha */
+        .prov-row.enviado { border-color:#86efac; background:rgba(46,204,113,0.07); }
+        .prov-row.enviado .provider-checkbox { background:var(--accent-green); border-color:var(--accent-green); }
+        .prov-row.enviado .provider-checkbox::after { opacity:1; }
+        .prov-row.enviado.selected { border-color:var(--tradutema-blue); background:rgba(52,152,219,0.06); }
+        .prov-row.enviado.selected .provider-checkbox { background:var(--tradutema-blue); border-color:var(--tradutema-blue); }
+        .prov-row .env { font-size:0.72rem; color:#16a34a; font-family:'Space Mono',monospace; white-space:nowrap; }
+        .prov-row.enviado.selected .env { color:#1d4ed8; }
         /* traductores contactados (paso 4): una fila por traductor */
         .contacted-list { gap:4px; }
         .ct-row { display:flex; align-items:center; gap:8px; padding:5px 10px; border:1px solid var(--border-color); border-radius:8px; background:#fff; font-size:0.84rem; transition:border-color .15s; }
@@ -768,6 +781,7 @@
             .header-content { flex-wrap:wrap; gap:6px; }
             .header-content > div:last-child { flex-wrap:wrap; }
             .prov-row .pe { display:none; }
+            .lang-toggle .lang-nota { display:none; }
             #contactedProvidersList .ct-head { display:none; }
             #contactedProvidersList .ct-row { grid-template-columns:18px minmax(0,1fr) 100px; }
             #contactedProvidersList .ct-row .qf { display:flex; grid-column:1 / -1; gap:6px; align-items:center; }
@@ -1636,7 +1650,10 @@
             <div class="lang-toggle">
                 <button class="active" onclick="setMessageLang('es')">Español</button>
                 <button onclick="setMessageLang('en')">English</button>
-                <button class="btn-regenerate" onclick="regenerateMessage()" title="Regenerar mensaje con valores actuales">🔄 Regenerar</button>
+                <select id="otroIdiomaSel" class="otro-idioma" onchange="setMessageLang(this.value || 'es')" title="Mensaje en el idioma del cliente (plantilla fija): tarifa, pedido y pago explicados campo por campo, con los nombres de los campos de la web en inglés">
+                    <option value="">🌐 Otro idioma…</option><option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option><option value="pt">Portugués</option><option value="nl">Neerlandés</option><option value="pl">Polaco</option><option value="ro">Rumano</option><option value="uk">Ucraniano</option><option value="ru">Ruso</option><option value="tr">Turco</option><option value="ar">Árabe</option><option value="zh">Chino</option>
+                </select>
+                <span class="lang-nota" title="Si habías editado el texto a mano, lo guardo y te ofrezco recuperarlo">El mensaje se rehace solo al cambiar idioma, método, tarifa, plazo o documentos</span>
             </div>
             
             <!-- Selector de método de cálculo -->
@@ -1820,7 +1837,10 @@
             <div class="form-group">
                 <label style="font-weight: 600;">Mensaje al cliente (editable):</label>
                 <!-- v3.10.82: sin casillas: nº de archivos, nombres y páginas siempre; palabras cuando las hay -->
-                <textarea class="editable-message" id="clientMessageEdit" rows="8" oninput="onClientMessageEdit()"></textarea>
+                <textarea class="editable-message" id="clientMessageEdit" rows="8" dir="auto" oninput="onClientMessageEdit()"></textarea>
+                <!-- v3.11.14 -->
+                <div id="msgAvisoRehecho" class="msg-aviso-rehecho" style="display:none;">✍️ El texto anterior (editado a mano o guardado) se ha sustituido por uno nuevo con los datos actuales. <a href="#" onclick="recuperarMensajeAnterior(); return false;" style="color:#2563eb;font-weight:600;">↩ Recuperar mi texto</a></div>
+                <div id="msgEstadoEditado" class="msg-estado-editado" style="display:none;">✍️ Editado a mano: se enviará tal cual · <a href="#" onclick="regenerateMessage(); return false;" style="color:#2563eb;">↻ rehacer desde los datos</a></div>
             </div>
             
             <div class="copy-buttons">
@@ -1957,7 +1977,7 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.12';
+        const HTML_VERSION = '3.11.14';
         const HTML_DATE = '17/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
@@ -2774,6 +2794,8 @@
             currentStep = 1;
             isResuming = false;
             clientMessageEdited = false;  // Reset flag de mensaje editado
+            if (typeof PLANTILLAS_OTROS_IDIOMAS !== 'undefined' && PLANTILLAS_OTROS_IDIOMAS[messageLang]) { messageLang = 'es'; try { pintarToggleIdioma(); } catch (e) {} }   // v3.11.14
+            _mensajeRespaldo = ''; try { mostrarAvisoMensajeRehecho(false); pintarEstadoMensaje(); } catch (e) {}
             clientSubjectEdited = false;  // v3.7.52: reset flag de asunto editado
             const _clientSubjectReset = document.getElementById('clientSubject');
             if (_clientSubjectReset) _clientSubjectReset.value = '';
@@ -6055,8 +6077,14 @@
                     // Cargar mensaje guardado o generar nuevo
                     if (budgetData.savedClientMessage) {
                         document.getElementById('clientMessageEdit').value = budgetData.savedClientMessage;
-                        // Marcar como "editado" para no sobrescribirlo automáticamente
+                        // Marcar como "editado" para no sobrescribirlo automáticamente (v3.11.14: hasta el primer cambio
+                        // de datos, que lo rehace con respaldo; la pestaña refleja el idioma del texto guardado)
                         clientMessageEdited = true;
+                        const _idiomaGuardado = detectarIdiomaMensaje(budgetData.savedClientMessage);
+                        if (_idiomaGuardado) messageLang = _idiomaGuardado;
+                        pintarToggleIdioma(); mostrarAvisoMensajeRehecho(false); pintarEstadoMensaje();
+                        const _subjG = document.getElementById('clientSubject');
+                        if (_subjG && !clientSubjectEdited && !_subjG.value) _subjG.value = buildDefaultClientSubject();
                     } else {
                         updateClientMessage();
                     }
@@ -7463,8 +7491,8 @@
                     }
                 });
                 budgetData.internalComments = (document.getElementById('internalComments') || {}).value || '';
-                // El mensaje al cliente debe reflejar las páginas reales
-                if (!clientMessageEdited && typeof updateClientMessage === 'function') {
+                // El mensaje al cliente debe reflejar las páginas reales (v3.11.14: también si estaba editado; queda respaldo)
+                if (typeof updateClientMessage === 'function') {
                     try { updateClientMessage(); } catch (e) {}
                 }
             } catch (e) {
@@ -10095,8 +10123,8 @@
             if (typeof updateHeaderButtons === 'function') updateHeaderButtons();
             if (typeof updateBudgetSummaryBar === 'function') updateBudgetSummaryBar();
             if (typeof updateStep2Buttons === 'function') { try { updateStep2Buttons(); } catch (e) {} }
-            // v3.7.69: regenerar el mensaje al cliente ahora que ya existe la referencia
-            if (!clientMessageEdited && typeof updateClientMessage === 'function') updateClientMessage();
+            // v3.7.69: regenerar el mensaje al cliente ahora que ya existe la referencia (v3.11.14: siempre; respaldo si estaba editado)
+            if (typeof updateClientMessage === 'function') updateClientMessage({ forzar: true });
             // el aviso de arriba deja de decir "en cuanto tenga código"
             if (job.ctx && job.ctx.withAnalysis) {
                 showGlobalAnalysisBanner('loading', `⏳ ${r.budgetId} · contando palabras de ${(job.ctx.files || []).length} archivo(s)… Puedes ir a Inicio y empezar otro presupuesto; se avisa al terminar.`);
@@ -12263,8 +12291,11 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             }
             
             let html = '';
+            // v3.11.13: a quién se le ha enviado ya la solicitud (y cuándo), por email o por nombre
+            const enviadosA = envioSolicitudPorProveedor();
             filteredProviders.forEach((p, i) => {
                 const selected = selectedProviders.has(claveSel(p)) ? 'selected' : '';
+                const env = enviadosA[String(p.email || '').trim().toLowerCase()] || enviadosA['nombre:' + String(p.nombre || '').trim().toLowerCase()] || null;
                 
                 // v3.10.25: la linea de tarifas se pinta SIEMPRE. Antes solo
                 // aparecia si habia algun dato, asi que un traductor sin tarifas
@@ -12281,10 +12312,11 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     : '<span class="vacio">sin €/pal</span>';
                 const sinTarifas = !p.tarifaMinima && !p.tarifaPalabra;
                 const comentarioInfo = p.comentarios ? ib(p.comentarios, 'right') : '';
+                const envHtml = env ? `<span class="env" title="${env.sinEnvio ? 'Apuntado como contactado sin enviarle correo' : 'Solicitud enviada el ' + escapeHtml(String(env.fecha || ''))}${env.veces > 1 ? ' (' + env.veces + ' envíos)' : ''}${selected ? ' · marcado: se le volverá a enviar' : ''}">${env.sinEnvio ? '✋ sin enviar' : '📤 ' + escapeHtml(env.corta)}${env.veces > 1 ? ' ×' + env.veces : ''}</span>` : '';
                 html += `
-                    <div class="prov-row ${selected}" onclick="toggleProvider(${i})">
+                    <div class="prov-row ${selected} ${env ? 'enviado' : ''}" onclick="toggleProvider(${i})" title="${env ? (selected ? 'Ya tiene la solicitud; al estar marcado se le volverá a enviar' : 'Ya se le envió la solicitud; márcalo solo si quieres volver a enviársela') : ''}">
                         <div class="provider-checkbox"></div>
-                        <span class="pn">${escapeHtml(p.nombre)}</span>
+                        <span class="pn">${escapeHtml(p.nombre)}</span>${envHtml}
                         <span class="pe" title="${escapeHtml(p.email)}">${escapeHtml(p.email)}</span>
                         <span class="pt ${sinTarifas ? 'vacio' : ''}" title="El mínimo es del traductor; la tarifa por palabra es de esta combinación de idiomas">${minTxt} · ${palTxt}</span>
                         ${comentarioInfo}
@@ -12297,6 +12329,26 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             updateSelectedCount();
         }
 
+        // v3.11.13: {email → {fecha, corta, veces, sinEnvio}} y {nombre:xxx → …} a partir de los contactados y su historial
+        function envioSolicitudPorProveedor() {
+            const out = {};
+            if (!budgetData) return out;
+            const fechaCorta = f => String(f || '').replace(/ \((sin envío|sin envio)\)$/, '').replace(/^(\d\d)-(\d\d)-\d{4}\s+(\d\d:\d\d).*$/, '$1/$2 $3');
+            const hist = budgetData.historialTraductores || {};
+            const porNombre = {};
+            Object.keys(hist).forEach(n => { porNombre[String(n).trim().toLowerCase()] = Array.isArray(hist[n]) ? hist[n] : []; });
+            (budgetData.contactedProviders || []).forEach(c => {
+                const nombre = String(c.nombre || '').trim();
+                const envios = porNombre[nombre.toLowerCase()] || [];
+                const reales = envios.filter(e => e && !e.manual);
+                const ultimo = reales[reales.length - 1];
+                const info = { fecha: ultimo ? ultimo.fecha : '', corta: ultimo ? fechaCorta(ultimo.fecha) : '', veces: reales.length, sinEnvio: reales.length === 0 };
+                const email = String(c.email || (ultimo && ultimo.email) || '').trim().toLowerCase();
+                if (email) out[email] = info;
+                if (nombre) out['nombre:' + nombre.toLowerCase()] = info;
+            });
+            return out;
+        }
         function toggleProvider(index) {
             const p = filteredProviders[index];
             if (!p) return;
@@ -13760,7 +13812,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                     budgetData.quoteConfig = base;
                     try { applyQuoteConfig(base); } catch (e) {}
                     try { updateBudgetSummaryBar(); } catch (e) {}
-                    if (!clientMessageEdited) { try { updateClientMessage(); } catch (e) {} }
+                    try { updateClientMessage(); } catch (e) {}   // v3.11.14
                 }
                 pintarAvisoFicha(null);
                 return null;
@@ -13813,7 +13865,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             budgetData.quoteConfig = nueva;
             try { renderQuoteConfigStamp(nueva); } catch (e) {}
             try { updateBudgetSummaryBar(); } catch (e) {}
-            if (!clientMessageEdited) { try { updateClientMessage(); } catch (e) {} }
+            try { updateClientMessage(); } catch (e) {}   // v3.11.14
             pintarAvisoFicha(nueva.recalculadaPorDocumentos);
             return d;
         }
@@ -13832,7 +13884,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             try { reconciliarFichaConDocumentos(); } catch (e) { console.warn('reconciliarFicha:', e); }
             try { sincronizarPaginasTotales(); } catch (e) {}   // v3.10.83
             try { updateBudgetSummaryBar(); } catch (e) {}
-            if (!clientMessageEdited) { try { updateClientMessage(); } catch (e) {} }
+            try { updateClientMessage(); } catch (e) {}   // v3.11.14
             // la hoja: páginas y nº de documentos, solo si han cambiado y no hay un trabajo escribiéndolos ya
             if (typeof trabajoDelAbierto === 'function' && trabajoDelAbierto()) return;
             const inv = inventarioActual();
@@ -14255,11 +14307,9 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
 
         // ====== CLIENT MESSAGE ======
         function setMessageLang(lang) {
-            messageLang = lang;
-            document.querySelectorAll('.lang-toggle button').forEach(btn => {
-                btn.classList.toggle('active', btn.textContent.toLowerCase().includes(lang === 'es' ? 'español' : 'english'));
-            });
-            updateClientMessage();
+            messageLang = lang || 'es';
+            pintarToggleIdioma();   // v3.11.14: Español / English / 🌐 otro
+            updateClientMessage({ forzar: true });
             // v3.7.71: refrescar también el asunto para que siga el idioma
             // elegido (salvo que el usuario lo haya editado a mano).
             const subjEl = document.getElementById('clientSubject');
@@ -14270,6 +14320,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
 
         function onClientMessageEdit() {
             clientMessageEdited = true;
+            mostrarAvisoMensajeRehecho(false); pintarEstadoMensaje();   // v3.11.14
         }
 
         // v3.7.52: asunto del email al cliente (mismo formato que el backend)
@@ -14278,6 +14329,11 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const idPart = id ? ' [' + id + ']' : '';
             // v3.7.71: el asunto sigue el idioma del mensaje (toggle ES/EN),
             // para que no quede el cuerpo en inglés y el asunto en español.
+            if (PLANTILLAS_OTROS_IDIOMAS[messageLang]) {   // v3.11.14: inglés + idioma del cliente
+                const src = translateLanguageToEnglish(budgetData.sourceLang || '') || (budgetData.sourceLang || '');
+                const tgt = translateLanguageToEnglish(budgetData.targetLang || '') || (budgetData.targetLang || '');
+                return asuntoOtroIdioma(messageLang, src, tgt, idPart);
+            }
             if (messageLang === 'en') {
                 const src = translateLanguageToEnglish(budgetData.sourceLang || '') || (budgetData.sourceLang || '');
                 const tgt = translateLanguageToEnglish(budgetData.targetLang || '') || (budgetData.targetLang || '');
@@ -14291,19 +14347,17 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             clientSubjectEdited = true;
         }
         
-        // Forzar regeneración del mensaje (resetea clientMessageEdited)
+        // v3.11.14: rehacer desde los datos (el texto editado queda como respaldo: «Recuperar mi texto»)
         function regenerateMessage() {
-            clientMessageEdited = false;
-            updateClientMessage();
-            showStatus('Mensaje regenerado', 'success');
+            updateClientMessage({ forzar: true });
+            showStatus('Mensaje rehecho con los datos actuales', 'success');
             setTimeout(hideStatus, 1500);
         }
 
         // v3.7.35: regenerar sin toast (lo usan los toggles de info, que se
         // pulsan a menudo y no necesitan confirmación ruidosa cada vez).
         function regenerateMessageSilent() {
-            clientMessageEdited = false;
-            updateClientMessage();
+            updateClientMessage({ forzar: true });
         }
         
         // ====== FUNCIONES HELPER PARA SINGULAR/PLURAL ======
@@ -14666,9 +14720,307 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             updateClientMessage();
         }
         
-        function updateClientMessage() {
-            // Si el usuario ya editó el mensaje, no sobrescribir
-            if (clientMessageEdited) return;
+        // ====== v3.11.14: MENSAJE AL CLIENTE EN OTROS IDIOMAS (plantillas fijas) ======
+        // Para clientes que no leen español ni inglés. La web solo existe en esos dos idiomas, así que el mensaje
+        // explica cada campo en el idioma del cliente con el nombre del campo EN INGLÉS entre comillas (tal como
+        // lo verá en tradutema.com/en/…), incluido el pago («Checkout»), y cómo traducir la página en el navegador.
+        // Los nombres de los idiomas del par van en el idioma del cliente (los 20 más habituales; si falta, en inglés).
+        const OTROS_IDIOMAS_ORDEN = ['fr', 'de', 'it', 'pt', 'nl', 'pl', 'ro', 'uk', 'ru', 'tr', 'ar', 'zh'];
+        const NOMBRES_IDIOMAS_OTROS = {
+            // clave: nombre en español tal como lo usa la app (sin acentos ni mayúsculas, vía normIdiomaClave)
+            fr: { espanol: 'espagnol', ingles: 'anglais', frances: 'français', aleman: 'allemand', italiano: 'italien', portugues: 'portugais', neerlandes: 'néerlandais', holandes: 'néerlandais', polaco: 'polonais', rumano: 'roumain', ucraniano: 'ukrainien', ruso: 'russe', turco: 'turc', arabe: 'arabe', chino: 'chinois', catalan: 'catalan', griego: 'grec', bulgaro: 'bulgare', japones: 'japonais', hebreo: 'hébreu', persa: 'persan' },
+            de: { espanol: 'Spanisch', ingles: 'Englisch', frances: 'Französisch', aleman: 'Deutsch', italiano: 'Italienisch', portugues: 'Portugiesisch', neerlandes: 'Niederländisch', holandes: 'Niederländisch', polaco: 'Polnisch', rumano: 'Rumänisch', ucraniano: 'Ukrainisch', ruso: 'Russisch', turco: 'Türkisch', arabe: 'Arabisch', chino: 'Chinesisch', catalan: 'Katalanisch', griego: 'Griechisch', bulgaro: 'Bulgarisch', japones: 'Japanisch', hebreo: 'Hebräisch', persa: 'Persisch' },
+            it: { espanol: 'spagnolo', ingles: 'inglese', frances: 'francese', aleman: 'tedesco', italiano: 'italiano', portugues: 'portoghese', neerlandes: 'olandese', holandes: 'olandese', polaco: 'polacco', rumano: 'rumeno', ucraniano: 'ucraino', ruso: 'russo', turco: 'turco', arabe: 'arabo', chino: 'cinese', catalan: 'catalano', griego: 'greco', bulgaro: 'bulgaro', japones: 'giapponese', hebreo: 'ebraico', persa: 'persiano' },
+            pt: { espanol: 'espanhol', ingles: 'inglês', frances: 'francês', aleman: 'alemão', italiano: 'italiano', portugues: 'português', neerlandes: 'neerlandês', holandes: 'neerlandês', polaco: 'polaco', rumano: 'romeno', ucraniano: 'ucraniano', ruso: 'russo', turco: 'turco', arabe: 'árabe', chino: 'chinês', catalan: 'catalão', griego: 'grego', bulgaro: 'búlgaro', japones: 'japonês', hebreo: 'hebraico', persa: 'persa' },
+            nl: { espanol: 'Spaans', ingles: 'Engels', frances: 'Frans', aleman: 'Duits', italiano: 'Italiaans', portugues: 'Portugees', neerlandes: 'Nederlands', holandes: 'Nederlands', polaco: 'Pools', rumano: 'Roemeens', ucraniano: 'Oekraïens', ruso: 'Russisch', turco: 'Turks', arabe: 'Arabisch', chino: 'Chinees', catalan: 'Catalaans', griego: 'Grieks', bulgaro: 'Bulgaars', japones: 'Japans', hebreo: 'Hebreeuws', persa: 'Perzisch' },
+            pl: { espanol: 'hiszpański', ingles: 'angielski', frances: 'francuski', aleman: 'niemiecki', italiano: 'włoski', portugues: 'portugalski', neerlandes: 'niderlandzki', holandes: 'niderlandzki', polaco: 'polski', rumano: 'rumuński', ucraniano: 'ukraiński', ruso: 'rosyjski', turco: 'turecki', arabe: 'arabski', chino: 'chiński', catalan: 'kataloński', griego: 'grecki', bulgaro: 'bułgarski', japones: 'japoński', hebreo: 'hebrajski', persa: 'perski' },
+            ro: { espanol: 'spaniolă', ingles: 'engleză', frances: 'franceză', aleman: 'germană', italiano: 'italiană', portugues: 'portugheză', neerlandes: 'neerlandeză', holandes: 'neerlandeză', polaco: 'polonă', rumano: 'română', ucraniano: 'ucraineană', ruso: 'rusă', turco: 'turcă', arabe: 'arabă', chino: 'chineză', catalan: 'catalană', griego: 'greacă', bulgaro: 'bulgară', japones: 'japoneză', hebreo: 'ebraică', persa: 'persană' },
+            uk: { espanol: 'іспанська', ingles: 'англійська', frances: 'французька', aleman: 'німецька', italiano: 'італійська', portugues: 'португальська', neerlandes: 'нідерландська', holandes: 'нідерландська', polaco: 'польська', rumano: 'румунська', ucraniano: 'українська', ruso: 'російська', turco: 'турецька', arabe: 'арабська', chino: 'китайська', catalan: 'каталонська', griego: 'грецька', bulgaro: 'болгарська', japones: 'японська', hebreo: 'іврит', persa: 'перська' },
+            ru: { espanol: 'испанский', ingles: 'английский', frances: 'французский', aleman: 'немецкий', italiano: 'итальянский', portugues: 'португальский', neerlandes: 'нидерландский', holandes: 'нидерландский', polaco: 'польский', rumano: 'румынский', ucraniano: 'украинский', ruso: 'русский', turco: 'турецкий', arabe: 'арабский', chino: 'китайский', catalan: 'каталанский', griego: 'греческий', bulgaro: 'болгарский', japones: 'японский', hebreo: 'иврит', persa: 'персидский' },
+            tr: { espanol: 'İspanyolca', ingles: 'İngilizce', frances: 'Fransızca', aleman: 'Almanca', italiano: 'İtalyanca', portugues: 'Portekizce', neerlandes: 'Felemenkçe', holandes: 'Felemenkçe', polaco: 'Lehçe', rumano: 'Rumence', ucraniano: 'Ukraynaca', ruso: 'Rusça', turco: 'Türkçe', arabe: 'Arapça', chino: 'Çince', catalan: 'Katalanca', griego: 'Yunanca', bulgaro: 'Bulgarca', japones: 'Japonca', hebreo: 'İbranice', persa: 'Farsça' },
+            ar: { espanol: 'الإسبانية', ingles: 'الإنجليزية', frances: 'الفرنسية', aleman: 'الألمانية', italiano: 'الإيطالية', portugues: 'البرتغالية', neerlandes: 'الهولندية', holandes: 'الهولندية', polaco: 'البولندية', rumano: 'الرومانية', ucraniano: 'الأوكرانية', ruso: 'الروسية', turco: 'التركية', arabe: 'العربية', chino: 'الصينية', catalan: 'الكتالونية', griego: 'اليونانية', bulgaro: 'البلغارية', japones: 'اليابانية', hebreo: 'العبرية', persa: 'الفارسية' },
+            zh: { espanol: '西班牙语', ingles: '英语', frances: '法语', aleman: '德语', italiano: '意大利语', portugues: '葡萄牙语', neerlandes: '荷兰语', holandes: '荷兰语', polaco: '波兰语', rumano: '罗马尼亚语', ucraniano: '乌克兰语', ruso: '俄语', turco: '土耳其语', arabe: '阿拉伯语', chino: '中文', catalan: '加泰罗尼亚语', griego: '希腊语', bulgaro: '保加利亚语', japones: '日语', hebreo: '希伯来语', persa: '波斯语' }
+        };
+        function normIdiomaClave(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+        function nombreIdiomaEn(code, nombreEs) {
+            const d = NOMBRES_IDIOMAS_OTROS[code] || {};
+            return d[normIdiomaClave(nombreEs)] || translateLanguageToEnglish(nombreEs) || nombreEs;
+        }
+        // Plurales eslavos: 1 / 2-4 / 5+ (con la excepción de 11-14)
+        function pluralEslavo(n, uno, pocos, muchos) {
+            const m10 = n % 10, m100 = n % 100;
+            if (m10 === 1 && m100 !== 11) return uno;
+            if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return pocos;
+            return muchos;
+        }
+        // Un bloque por idioma: textos fijos y funciones para lo que cambia con el número (plazo, documentos).
+        // {campos} = nombres de los campos en inglés, tal como los ve el cliente en la web.
+        const PLANTILLAS_OTROS_IDIOMAS = {
+            fr: {
+                nombre: 'Francés', locale: 'fr-FR', asunto: 'Devis de traduction assermentée', saludo: 'Bonjour,',
+                plazo: n => n === 0 ? 'livraison le jour même' : (n === 1 ? '1 jour ouvré' : n + ' jours ouvrés'), plazoX: 'X jours ouvrés',
+                docs: n => n === 1 ? 'du document envoyé' : 'des ' + n + ' documents envoyés',
+                tarifa: 'Le tarif pour la traduction assermentée {PAR} {DOCS} est de {IMPORTE} EUR (taxes comprises, le cas échéant)*.',
+                entrega: 'Délai approximatif : {PLAZO}, si vous passez commande maintenant{URG}.',
+                urgencia: x => ' (si vous en avez besoin plus tôt, c\'est possible moyennant un supplément d\'urgence de ' + x + ' EUR)',
+                plazoFrase: { x: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison convenues.', dia: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure d\'aujourd\'hui, {HOY} (livraison le jour même).', normal: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison : {PLAZO} après la date d\'aujourd\'hui (par exemple, si vous commandez aujourd\'hui, {HOY}, la date serait le {ENTREGA}).' },
+                pasos: 'Pour passer commande (le site est en anglais ou en espagnol ; les noms des champs sont indiqués ci-dessous en anglais, tels qu\'ils apparaissent sur la page) :\n1. Ouvrez https://tradutema.com/en/personalized-quote/\n2. Dans les deux champs de langue, sélectionnez {SRC_EN} puis {TGT_EN}. Dans « Quote Reference », saisissez {REF}. Dans « Amount », saisissez {IMPORTE}. Choisissez ensuite le mode de livraison (PDF par e-mail, gratuit, ou envoi postal). {FRASE_PLAZO}\n3. Cliquez sur « ADD TO CART », puis ouvrez le panier (icône en haut à droite de la page) et poursuivez jusqu\'à la page « Checkout ».\n4. Page « Checkout » — « Billing details » : « Name » (prénom), « Surnames » (nom), « Company name » (société, facultatif), « Country » (pays), « Town/City » (ville), « Zip code » (code postal), « Street address » (adresse), « Phone » (téléphone), « Email ». « Tax ID » : uniquement pour les entreprises de l\'UE ayant un numéro de TVA intracommunautaire (avec le code pays au début, ex. FR). « Order notes » : commentaires éventuels. Ne cochez « Send the paper copy to a different address » que si l\'exemplaire papier doit être envoyé à une autre adresse que celle de facturation.\n5. Choisissez le mode de paiement : « Card » (carte bancaire), PayPal, Bizum, « Bank transfer » (virement), Apple Pay ou Google Pay. Cochez « I have read and agree to the website terms and conditions » et cliquez sur « PLACE ORDER ».',
+                traducir: 'Pour afficher le site dans votre langue : dans Chrome, menu ⋮ → « Traduire » (sur mobile, Chrome propose la traduction en bas de l\'écran) ; sur iPhone, dans Safari, « aA » dans la barre d\'adresse → « Traduire ».',
+                nombres: 'IMPORTANT – Noms propres : {SRC} n\'utilise pas l\'alphabet latin. Indiquez-nous dans la case « Order notes » de la commande comment s\'écrivent en caractères latins les noms et prénoms figurant dans les documents, tels qu\'ils apparaissent sur le passeport ou le titre de séjour (NIE).',
+                iva: '*La TVA est déduite automatiquement lors du paiement si le client est établi hors de l\'UE, aux Canaries, à Ceuta ou à Melilla, ou s\'il s\'agit d\'une entreprise de l\'UE disposant d\'un numéro de TVA intracommunautaire valide.',
+                bloque: { doc: 'Document :', docs: 'Documents ({N}) :', pagTot: 'Pages totales : ', pagTrad: 'Pages à traduire : ', palabras: 'Nombre de mots : ' },
+                firma: 'Merci beaucoup,\n\nJavier Pardo Furness\nTraducteur assermenté nº 2098\nCoordinateur chez Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nMembre des associations de traducteurs professionnels APTIJ, ASETRAD et IAPTI'
+            },
+            de: {
+                nombre: 'Alemán', locale: 'de-DE', asunto: 'Angebot für eine beglaubigte Übersetzung', saludo: 'Guten Tag,',
+                plazo: n => n === 0 ? 'Lieferung am selben Tag' : (n === 1 ? '1 Werktag' : n + ' Werktage'), plazoX: 'X Werktage',
+                docs: n => n === 1 ? 'des gesandten Dokuments' : 'der ' + n + ' gesandten Dokumente',
+                tarifa: 'Der Preis für die beglaubigte Übersetzung {PAR} {DOCS} beträgt {IMPORTE} EUR (inkl. Steuern, sofern anwendbar)*.',
+                entrega: 'Voraussichtliche Lieferzeit: {PLAZO}, wenn Sie jetzt bestellen{URG}.',
+                urgencia: x => ' (falls Sie die Übersetzung früher benötigen, ist das gegen einen Eilzuschlag von ' + x + ' EUR möglich)',
+                plazoFrase: { x: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das vereinbarte Lieferdatum und die Uhrzeit ein.', dia: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das heutige Datum und die Uhrzeit ein, {HOY} (Lieferung am selben Tag).', normal: 'Geben Sie unter „Deadline“ („Date“ und „Time“) Lieferdatum und Uhrzeit ein: {PLAZO} nach dem heutigen Datum (wenn Sie zum Beispiel heute, am {HOY}, bestellen, wäre das der {ENTREGA}).' },
+                pasos: 'So bestellen Sie (die Website gibt es auf Englisch und Spanisch; die Feldnamen stehen unten auf Englisch, so wie sie auf der Seite erscheinen):\n1. Öffnen Sie https://tradutema.com/en/personalized-quote/\n2. Wählen Sie in den beiden Sprachfeldern {SRC_EN} und dann {TGT_EN}. Geben Sie unter „Quote Reference“ {REF} ein. Geben Sie unter „Amount“ {IMPORTE} ein. Wählen Sie dann die Lieferart (PDF per E-Mail, kostenlos, oder Postversand). {FRASE_PLAZO}\n3. Klicken Sie auf „ADD TO CART“, öffnen Sie den Warenkorb (Symbol oben rechts auf der Seite) und gehen Sie weiter zur Seite „Checkout“.\n4. Seite „Checkout“ – „Billing details“: „Name“ (Vorname), „Surnames“ (Nachname), „Company name“ (Firma, optional), „Country“ (Land), „Town/City“ (Ort), „Zip code“ (Postleitzahl), „Street address“ (Straße und Hausnummer), „Phone“ (Telefon), „Email“. „Tax ID“: nur für Unternehmen in der EU mit einer Umsatzsteuer-Identifikationsnummer (mit dem Ländercode am Anfang, z. B. DE). „Order notes“: etwaige Anmerkungen. Setzen Sie das Häkchen bei „Send the paper copy to a different address“ nur, wenn das Papierexemplar an eine andere Adresse als die Rechnungsadresse geschickt werden soll.\n5. Wählen Sie die Zahlungsart: „Card“ (Kreditkarte), PayPal, Bizum, „Bank transfer“ (Überweisung), Apple Pay oder Google Pay. Setzen Sie das Häkchen bei „I have read and agree to the website terms and conditions“ und klicken Sie auf „PLACE ORDER“.',
+                traducir: 'So sehen Sie die Website in Ihrer Sprache: in Chrome über das Menü ⋮ → „Übersetzen“ (auf dem Handy bietet Chrome die Übersetzung unten auf dem Bildschirm an); auf dem iPhone in Safari über „aA“ in der Adressleiste → „Übersetzen“.',
+                nombres: 'WICHTIG – Eigennamen: {SRC} verwendet nicht das lateinische Alphabet. Bitte teilen Sie uns im Feld „Order notes“ der Bestellung mit, wie die in den Dokumenten vorkommenden Vor- und Nachnamen in lateinischen Buchstaben geschrieben werden, so wie sie im Reisepass oder in der Aufenthaltskarte (NIE) stehen.',
+                iva: '*Die Mehrwertsteuer wird bei der Zahlung automatisch abgezogen, wenn der Kunde außerhalb der EU, auf den Kanarischen Inseln, in Ceuta oder Melilla ansässig ist oder wenn es sich um ein EU-Unternehmen mit gültiger Umsatzsteuer-Identifikationsnummer handelt.',
+                bloque: { doc: 'Dokument:', docs: 'Dokumente ({N}):', pagTot: 'Seiten insgesamt: ', pagTrad: 'Zu übersetzende Seiten: ', palabras: 'Wörter insgesamt: ' },
+                firma: 'Vielen Dank,\n\nJavier Pardo Furness\nBeeidigter Übersetzer Nr. 2098\nKoordinator bei Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nMitglied der Berufsverbände für Übersetzer APTIJ, ASETRAD und IAPTI'
+            },
+            it: {
+                nombre: 'Italiano', locale: 'it-IT', asunto: 'Preventivo per traduzione giurata', saludo: 'Buongiorno,',
+                plazo: n => n === 0 ? 'consegna in giornata' : (n === 1 ? '1 giorno lavorativo' : n + ' giorni lavorativi'), plazoX: 'X giorni lavorativi',
+                docs: n => n === 1 ? 'del documento inviato' : 'dei ' + n + ' documenti inviati',
+                tarifa: 'La tariffa per la traduzione giurata {PAR} {DOCS} è di {IMPORTE} EUR (imposte incluse, se applicabili)*.',
+                entrega: 'Tempi di consegna stimati: {PLAZO}, se effettua l\'ordine ora{URG}.',
+                urgencia: x => ' (se le serve prima, è possibile con un supplemento di urgenza di ' + x + ' EUR)',
+                plazoFrase: { x: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di consegna concordate.', dia: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di oggi, {HOY} (consegna in giornata).', normal: 'In « Deadline » (« Date » e « Time ») indichi data e ora di consegna: {PLAZO} dopo la data di oggi (per esempio, se ordina oggi, {HOY}, la data sarebbe il {ENTREGA}).' },
+                pasos: 'Per effettuare l\'ordine (il sito è in inglese o in spagnolo; i nomi dei campi sono indicati qui sotto in inglese, così come compaiono nella pagina):\n1. Apra https://tradutema.com/en/personalized-quote/\n2. Nei due campi delle lingue selezioni {SRC_EN} e poi {TGT_EN}. In « Quote Reference » inserisca {REF}. In « Amount » inserisca {IMPORTE}. Scelga poi la modalità di consegna (PDF via e-mail, gratuito, oppure spedizione postale). {FRASE_PLAZO}\n3. Clicchi su « ADD TO CART », apra il carrello (icona in alto a destra della pagina) e prosegua fino alla pagina « Checkout ».\n4. Pagina « Checkout » — « Billing details »: « Name » (nome), « Surnames » (cognome), « Company name » (azienda, facoltativo), « Country » (paese), « Town/City » (città), « Zip code » (CAP), « Street address » (indirizzo), « Phone » (telefono), « Email ». « Tax ID »: solo per le aziende dell\'UE con partita IVA intracomunitaria (con il codice del paese all\'inizio, es. IT). « Order notes »: eventuali commenti. Spunti « Send the paper copy to a different address » solo se la copia cartacea deve essere spedita a un indirizzo diverso da quello di fatturazione.\n5. Scelga il metodo di pagamento: « Card » (carta), PayPal, Bizum, « Bank transfer » (bonifico), Apple Pay o Google Pay. Spunti « I have read and agree to the website terms and conditions » e clicchi su « PLACE ORDER ».',
+                traducir: 'Per vedere il sito nella sua lingua: in Chrome, menu ⋮ → « Traduci » (sul cellulare Chrome propone la traduzione in basso sullo schermo); su iPhone, in Safari, « aA » nella barra degli indirizzi → « Traduci ».',
+                nombres: 'IMPORTANTE – Nomi propri: {SRC} non usa l\'alfabeto latino. Ci indichi nella casella « Order notes » dell\'ordine come si scrivono in caratteri latini i nomi e i cognomi che compaiono nei documenti, così come figurano nel passaporto o nel permesso di soggiorno (NIE).',
+                iva: '*L\'IVA viene detratta automaticamente al momento del pagamento se il cliente è stabilito fuori dall\'UE, nelle Canarie, a Ceuta o a Melilla, oppure se è un\'azienda dell\'UE con partita IVA intracomunitaria valida.',
+                bloque: { doc: 'Documento:', docs: 'Documenti ({N}):', pagTot: 'Pagine totali: ', pagTrad: 'Pagine da tradurre: ', palabras: 'Parole totali: ' },
+                firma: 'Grazie mille,\n\nJavier Pardo Furness\nTraduttore giurato n. 2098\nCoordinatore presso Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nMembro delle associazioni di traduttori professionisti APTIJ, ASETRAD e IAPTI'
+            },
+            pt: {
+                nombre: 'Portugués', locale: 'pt-PT', asunto: 'Orçamento de tradução juramentada', saludo: 'Olá,',
+                plazo: n => n === 0 ? 'entrega no próprio dia' : (n === 1 ? '1 dia útil' : n + ' dias úteis'), plazoX: 'X dias úteis',
+                docs: n => n === 1 ? 'do documento enviado' : 'dos ' + n + ' documentos enviados',
+                tarifa: 'O preço da tradução juramentada {PAR} {DOCS} é de {IMPORTE} EUR (impostos incluídos, se aplicáveis)*.',
+                entrega: 'Prazo aproximado: {PLAZO}, se fizer o pedido agora{URG}.',
+                urgencia: x => ' (se precisar antes, é possível com um suplemento de urgência de ' + x + ' EUR)',
+                plazoFrase: { x: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega combinadas.', dia: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de hoje, {HOY} (entrega no próprio dia).', normal: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega: {PLAZO} após a data de hoje (por exemplo, se fizer o pedido hoje, {HOY}, a data seria {ENTREGA}).' },
+                pasos: 'Para fazer o pedido (o site está em inglês ou em espanhol; os nomes dos campos são indicados abaixo em inglês, tal como aparecem na página):\n1. Abra https://tradutema.com/en/personalized-quote/\n2. Nos dois campos de idioma, selecione {SRC_EN} e depois {TGT_EN}. Em « Quote Reference », escreva {REF}. Em « Amount », escreva {IMPORTE}. Escolha depois a forma de entrega (PDF por e-mail, gratuito, ou envio postal). {FRASE_PLAZO}\n3. Clique em « ADD TO CART », abra o carrinho (ícone no canto superior direito da página) e continue até à página « Checkout ».\n4. Página « Checkout » — « Billing details »: « Name » (nome próprio), « Surnames » (apelidos), « Company name » (empresa, opcional), « Country » (país), « Town/City » (localidade), « Zip code » (código postal), « Street address » (morada), « Phone » (telefone), « Email ». « Tax ID »: apenas para empresas da UE com número de IVA intracomunitário (com o código do país no início, p. ex. PT). « Order notes »: comentários, se os houver. Marque « Send the paper copy to a different address » apenas se a cópia em papel dever ser enviada para uma morada diferente da de faturação.\n5. Escolha o método de pagamento: « Card » (cartão), PayPal, Bizum, « Bank transfer » (transferência bancária), Apple Pay ou Google Pay. Marque « I have read and agree to the website terms and conditions » e clique em « PLACE ORDER ».',
+                traducir: 'Para ver o site no seu idioma: no Chrome, menu ⋮ → « Traduzir » (no telemóvel, o Chrome propõe a tradução na parte inferior do ecrã); no iPhone, no Safari, « aA » na barra de endereço → « Traduzir ».',
+                nombres: 'IMPORTANTE – Nomes próprios: {SRC} não usa o alfabeto latino. Indique-nos na caixa « Order notes » do pedido como se escrevem em caracteres latinos os nomes e apelidos que aparecem nos documentos, tal como constam no passaporte ou na autorização de residência (NIE).',
+                iva: '*O IVA é deduzido automaticamente no pagamento se o cliente estiver estabelecido fora da UE, nas Canárias, em Ceuta ou em Melilla, ou se for uma empresa da UE com número de IVA intracomunitário válido.',
+                bloque: { doc: 'Documento:', docs: 'Documentos ({N}):', pagTot: 'Páginas totais: ', pagTrad: 'Páginas a traduzir: ', palabras: 'Total de palavras: ' },
+                firma: 'Muito obrigado,\n\nJavier Pardo Furness\nTradutor ajuramentado n.º 2098\nCoordenador na Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nMembro das associações de tradutores profissionais APTIJ, ASETRAD e IAPTI'
+            },
+            nl: {
+                nombre: 'Neerlandés', locale: 'nl-NL', asunto: 'Offerte beëdigde vertaling', saludo: 'Goedendag,',
+                plazo: n => n === 0 ? 'levering op dezelfde dag' : (n === 1 ? '1 werkdag' : n + ' werkdagen'), plazoX: 'X werkdagen',
+                docs: n => n === 1 ? 'van het toegezonden document' : 'van de ' + n + ' toegezonden documenten',
+                tarifa: 'Het tarief voor de beëdigde vertaling {PAR} {DOCS} bedraagt {IMPORTE} EUR (inclusief belastingen, indien van toepassing)*.',
+                entrega: 'Geschatte levertijd: {PLAZO}, als u nu bestelt{URG}.',
+                urgencia: x => ' (als u de vertaling eerder nodig heeft, kan dat tegen een spoedtoeslag van ' + x + ' EUR)',
+                plazoFrase: { x: 'Vul bij „Deadline” („Date” en „Time”) de afgesproken leverdatum en -tijd in.', dia: 'Vul bij „Deadline” („Date” en „Time”) de datum en tijd van vandaag in, {HOY} (levering op dezelfde dag).', normal: 'Vul bij „Deadline” („Date” en „Time”) de leverdatum en -tijd in: {PLAZO} na vandaag (als u bijvoorbeeld vandaag, {HOY}, bestelt, is dat {ENTREGA}).' },
+                pasos: 'Zo bestelt u (de website is in het Engels of Spaans; de veldnamen staan hieronder in het Engels, zoals ze op de pagina verschijnen):\n1. Open https://tradutema.com/en/personalized-quote/\n2. Kies in de twee taalvelden {SRC_EN} en daarna {TGT_EN}. Vul bij „Quote Reference” {REF} in. Vul bij „Amount” {IMPORTE} in. Kies daarna de leverwijze (pdf per e-mail, gratis, of per post). {FRASE_PLAZO}\n3. Klik op „ADD TO CART”, open de winkelwagen (icoon rechtsboven op de pagina) en ga door naar de pagina „Checkout”.\n4. Pagina „Checkout” – „Billing details”: „Name” (voornaam), „Surnames” (achternaam), „Company name” (bedrijf, optioneel), „Country” (land), „Town/City” (plaats), „Zip code” (postcode), „Street address” (adres), „Phone” (telefoon), „Email”. „Tax ID”: alleen voor EU-bedrijven met een intracommunautair btw-nummer (met de landcode vooraan, bv. NL). „Order notes”: eventuele opmerkingen. Vink „Send the paper copy to a different address” alleen aan als het papieren exemplaar naar een ander adres dan het factuuradres moet.\n5. Kies de betaalwijze: „Card” (kaart), PayPal, Bizum, „Bank transfer” (overschrijving), Apple Pay of Google Pay. Vink „I have read and agree to the website terms and conditions” aan en klik op „PLACE ORDER”.',
+                traducir: 'Om de website in uw taal te zien: in Chrome via het menu ⋮ → „Vertalen” (op de telefoon biedt Chrome de vertaling onderaan het scherm aan); op de iPhone in Safari via „aA” in de adresbalk → „Vertalen”.',
+                nombres: 'BELANGRIJK – Eigennamen: {SRC} gebruikt niet het Latijnse alfabet. Geef in het veld „Order notes” van de bestelling aan hoe de voor- en achternamen uit de documenten in Latijnse letters worden geschreven, zoals in het paspoort of de verblijfsvergunning (NIE).',
+                iva: '*De btw wordt bij de betaling automatisch in mindering gebracht als de klant buiten de EU, op de Canarische Eilanden, in Ceuta of in Melilla gevestigd is, of als het om een EU-bedrijf met een geldig intracommunautair btw-nummer gaat.',
+                bloque: { doc: 'Document:', docs: 'Documenten ({N}):', pagTot: 'Totaal pagina\'s: ', pagTrad: 'Te vertalen pagina\'s: ', palabras: 'Totaal woorden: ' },
+                firma: 'Hartelijk dank,\n\nJavier Pardo Furness\nBeëdigd vertaler nr. 2098\nCoördinator bij Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nLid van de beroepsverenigingen van vertalers APTIJ, ASETRAD en IAPTI'
+            },
+            pl: {
+                nombre: 'Polaco', locale: 'pl-PL', asunto: 'Wycena tłumaczenia przysięgłego', saludo: 'Dzień dobry,',
+                plazo: n => n === 0 ? 'realizacja tego samego dnia' : n + ' ' + pluralEslavo(n, 'dzień roboczy', 'dni robocze', 'dni roboczych'), plazoX: 'X dni roboczych',
+                docs: n => n === 1 ? 'przesłanego dokumentu' : n + ' przesłanych dokumentów',
+                tarifa: 'Cena tłumaczenia przysięgłego {PAR} {DOCS} wynosi {IMPORTE} EUR (z podatkami, jeśli mają zastosowanie)*.',
+                entrega: 'Szacowany czas realizacji: {PLAZO}, jeśli złożą Państwo zamówienie teraz{URG}.',
+                urgencia: x => ' (jeśli potrzebują Państwo tłumaczenia szybciej, jest to możliwe za dopłatą za pilność w wysokości ' + x + ' EUR)',
+                plazoFrase: { x: 'W polu „Deadline” („Date” i „Time”) proszę wpisać uzgodnioną datę i godzinę dostawy.', dia: 'W polu „Deadline” („Date” i „Time”) proszę wpisać dzisiejszą datę i godzinę, {HOY} (realizacja tego samego dnia).', normal: 'W polu „Deadline” („Date” i „Time”) proszę wpisać datę i godzinę dostawy: {PLAZO} od dzisiejszej daty (na przykład, jeśli zamówią Państwo dzisiaj, {HOY}, będzie to {ENTREGA}).' },
+                pasos: 'Jak złożyć zamówienie (strona jest po angielsku lub po hiszpańsku; nazwy pól podano poniżej po angielsku, tak jak widać je na stronie):\n1. Proszę otworzyć https://tradutema.com/en/personalized-quote/\n2. W dwóch polach języka proszę wybrać {SRC_EN}, a następnie {TGT_EN}. W polu „Quote Reference” proszę wpisać {REF}. W polu „Amount” proszę wpisać {IMPORTE}. Następnie proszę wybrać sposób dostawy (PDF e-mailem, bezpłatnie, lub wysyłka pocztą). {FRASE_PLAZO}\n3. Proszę kliknąć „ADD TO CART”, otworzyć koszyk (ikona w prawym górnym rogu strony) i przejść do strony „Checkout”.\n4. Strona „Checkout” – „Billing details”: „Name” (imię), „Surnames” (nazwisko), „Company name” (firma, opcjonalnie), „Country” (kraj), „Town/City” (miejscowość), „Zip code” (kod pocztowy), „Street address” (adres), „Phone” (telefon), „Email”. „Tax ID”: tylko dla firm z UE posiadających numer VAT UE (z kodem kraju na początku, np. PL). „Order notes”: ewentualne uwagi. Pole „Send the paper copy to a different address” proszę zaznaczyć tylko wtedy, gdy egzemplarz papierowy ma zostać wysłany na inny adres niż adres rozliczeniowy.\n5. Proszę wybrać metodę płatności: „Card” (karta), PayPal, Bizum, „Bank transfer” (przelew), Apple Pay lub Google Pay. Proszę zaznaczyć „I have read and agree to the website terms and conditions” i kliknąć „PLACE ORDER”.',
+                traducir: 'Aby zobaczyć stronę w swoim języku: w Chrome menu ⋮ → „Przetłumacz” (na telefonie Chrome proponuje tłumaczenie u dołu ekranu); na iPhonie w Safari „aA” na pasku adresu → „Przetłumacz”.',
+                nombres: 'WAŻNE – Nazwy własne: {SRC} nie używa alfabetu łacińskiego. W polu „Order notes” zamówienia proszę podać, jak zapisuje się literami łacińskimi imiona i nazwiska występujące w dokumentach, tak jak w paszporcie lub karcie pobytu (NIE).',
+                iva: '*VAT zostanie automatycznie odliczony przy płatności, jeśli klient ma siedzibę poza UE, na Wyspach Kanaryjskich, w Ceucie lub Melilli, albo jeśli jest firmą z UE z ważnym numerem VAT UE.',
+                bloque: { doc: 'Dokument:', docs: 'Dokumenty ({N}):', pagTot: 'Liczba stron: ', pagTrad: 'Strony do tłumaczenia: ', palabras: 'Liczba słów: ' },
+                firma: 'Dziękuję,\n\nJavier Pardo Furness\nTłumacz przysięgły nr 2098\nKoordynator w Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nCzłonek stowarzyszeń tłumaczy zawodowych APTIJ, ASETRAD i IAPTI'
+            },
+            ro: {
+                nombre: 'Rumano', locale: 'ro-RO', asunto: 'Ofertă pentru traducere autorizată', saludo: 'Bună ziua,',
+                plazo: n => n === 0 ? 'livrare în aceeași zi' : (n === 1 ? '1 zi lucrătoare' : (n < 20 ? n + ' zile lucrătoare' : n + ' de zile lucrătoare')), plazoX: 'X zile lucrătoare',
+                docs: n => n === 1 ? 'a documentului trimis' : 'a celor ' + n + ' documente trimise',
+                tarifa: 'Tariful pentru traducerea autorizată {PAR} {DOCS} este de {IMPORTE} EUR (taxe incluse, dacă este cazul)*.',
+                entrega: 'Termen estimat: {PLAZO}, dacă plasați comanda acum{URG}.',
+                urgencia: x => ' (dacă aveți nevoie mai repede, este posibil cu un supliment de urgență de ' + x + ' EUR)',
+                plazoFrase: { x: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare convenite.', dia: 'La „Deadline” („Date” și „Time”), indicați data și ora de astăzi, {HOY} (livrare în aceeași zi).', normal: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare: {PLAZO} după data de astăzi (de exemplu, dacă plasați comanda astăzi, {HOY}, data ar fi {ENTREGA}).' },
+                pasos: 'Pentru a plasa comanda (site-ul este în engleză sau în spaniolă; numele câmpurilor sunt indicate mai jos în engleză, așa cum apar pe pagină):\n1. Deschideți https://tradutema.com/en/personalized-quote/\n2. În cele două câmpuri de limbă, selectați {SRC_EN} și apoi {TGT_EN}. La „Quote Reference”, introduceți {REF}. La „Amount”, introduceți {IMPORTE}. Alegeți apoi modul de livrare (PDF prin e-mail, gratuit, sau trimitere prin poștă). {FRASE_PLAZO}\n3. Dați clic pe „ADD TO CART”, deschideți coșul (pictograma din dreapta sus a paginii) și continuați până la pagina „Checkout”.\n4. Pagina „Checkout” – „Billing details”: „Name” (prenume), „Surnames” (nume de familie), „Company name” (firmă, opțional), „Country” (țară), „Town/City” (localitate), „Zip code” (cod poștal), „Street address” (adresă), „Phone” (telefon), „Email”. „Tax ID”: doar pentru firmele din UE cu cod de TVA intracomunitar (cu codul țării la început, de ex. RO). „Order notes”: eventuale comentarii. Bifați „Send the paper copy to a different address” doar dacă exemplarul pe hârtie trebuie trimis la o altă adresă decât cea de facturare.\n5. Alegeți metoda de plată: „Card”, PayPal, Bizum, „Bank transfer” (transfer bancar), Apple Pay sau Google Pay. Bifați „I have read and agree to the website terms and conditions” și dați clic pe „PLACE ORDER”.',
+                traducir: 'Pentru a vedea site-ul în limba dumneavoastră: în Chrome, meniul ⋮ → „Traduceți” (pe telefon, Chrome propune traducerea în partea de jos a ecranului); pe iPhone, în Safari, „aA” din bara de adrese → „Traduceți”.',
+                nombres: 'IMPORTANT – Nume proprii: {SRC} nu folosește alfabetul latin. Indicați-ne în caseta „Order notes” a comenzii cum se scriu cu caractere latine numele și prenumele care apar în documente, așa cum figurează în pașaport sau în permisul de ședere (NIE).',
+                iva: '*TVA se deduce automat la plată dacă clientul este stabilit în afara UE, în Insulele Canare, Ceuta sau Melilla, sau dacă este o firmă din UE cu cod de TVA intracomunitar valid.',
+                bloque: { doc: 'Document:', docs: 'Documente ({N}):', pagTot: 'Pagini în total: ', pagTrad: 'Pagini de tradus: ', palabras: 'Cuvinte în total: ' },
+                firma: 'Vă mulțumesc,\n\nJavier Pardo Furness\nTraducător autorizat nr. 2098\nCoordonator la Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nMembru al asociațiilor profesionale de traducători APTIJ, ASETRAD și IAPTI'
+            },
+            uk: {
+                nombre: 'Ucraniano', locale: 'uk-UA', asunto: 'Пропозиція: присяжний переклад', saludo: 'Добрий день,',
+                plazo: n => n === 0 ? 'доставка того ж дня' : n + ' ' + pluralEslavo(n, 'робочий день', 'робочі дні', 'робочих днів'), plazoX: 'X робочих днів',
+                docs: n => n === 1 ? 'надісланого документа' : n + ' надісланих документів',
+                tarifa: 'Вартість присяжного перекладу {PAR} {DOCS} становить {IMPORTE} EUR (з податками, якщо вони застосовуються)*.',
+                entrega: 'Орієнтовний термін: {PLAZO}, якщо ви оформите замовлення зараз{URG}.',
+                urgencia: x => ' (якщо потрібно швидше, це можливо за додаткову плату за терміновість ' + x + ' EUR)',
+                plazoFrase: { x: 'У полі «Deadline» («Date» і «Time») вкажіть узгоджені дату й час доставки.', dia: 'У полі «Deadline» («Date» і «Time») вкажіть сьогоднішню дату й час, {HOY} (доставка того ж дня).', normal: 'У полі «Deadline» («Date» і «Time») вкажіть дату й час доставки: {PLAZO} від сьогоднішньої дати (наприклад, якщо ви замовите сьогодні, {HOY}, це буде {ENTREGA}).' },
+                pasos: 'Як оформити замовлення (сайт англійською або іспанською; назви полів наведено нижче англійською, так як вони відображаються на сторінці):\n1. Відкрийте https://tradutema.com/en/personalized-quote/\n2. У двох полях мови виберіть {SRC_EN}, а потім {TGT_EN}. У полі «Quote Reference» введіть {REF}. У полі «Amount» введіть {IMPORTE}. Потім виберіть спосіб доставки (PDF електронною поштою, безкоштовно, або поштове відправлення). {FRASE_PLAZO}\n3. Натисніть «ADD TO CART», відкрийте кошик (значок у правому верхньому куті сторінки) і перейдіть на сторінку «Checkout».\n4. Сторінка «Checkout» — «Billing details»: «Name» (ім\'я), «Surnames» (прізвище), «Company name» (компанія, необов\'язково), «Country» (країна), «Town/City» (місто), «Zip code» (поштовий індекс), «Street address» (адреса), «Phone» (телефон), «Email». «Tax ID»: лише для компаній з ЄС із номером платника ПДВ (з кодом країни на початку, напр. DE). «Order notes»: коментарі, якщо є. Ставте позначку «Send the paper copy to a different address» лише якщо паперовий примірник треба надіслати на іншу адресу, ніж адреса для рахунку.\n5. Виберіть спосіб оплати: «Card» (картка), PayPal, Bizum, «Bank transfer» (банківський переказ), Apple Pay або Google Pay. Поставте позначку «I have read and agree to the website terms and conditions» і натисніть «PLACE ORDER».',
+                traducir: 'Щоб бачити сайт своєю мовою: у Chrome меню ⋮ → «Перекласти» (на телефоні Chrome пропонує переклад унизу екрана); на iPhone у Safari «aA» в адресному рядку → «Перекласти».',
+                nombres: 'ВАЖЛИВО – Власні імена: {SRC} не використовує латинський алфавіт. Укажіть у полі «Order notes» замовлення, як латинськими літерами пишуться імена та прізвища, що зустрічаються в документах, так само як у паспорті або посвідці на проживання (NIE).',
+                iva: '*ПДВ автоматично вираховується під час оплати, якщо клієнт перебуває за межами ЄС, на Канарських островах, у Сеуті чи Мелільї, або якщо це компанія з ЄС із дійсним номером платника ПДВ.',
+                bloque: { doc: 'Документ:', docs: 'Документи ({N}):', pagTot: 'Усього сторінок: ', pagTrad: 'Сторінок для перекладу: ', palabras: 'Усього слів: ' },
+                firma: 'Щиро дякую,\n\nJavier Pardo Furness\nПрисяжний перекладач № 2098\nКоординатор Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nЧлен професійних асоціацій перекладачів APTIJ, ASETRAD та IAPTI'
+            },
+            ru: {
+                nombre: 'Ruso', locale: 'ru-RU', asunto: 'Предложение: присяжный перевод', saludo: 'Здравствуйте,',
+                plazo: n => n === 0 ? 'доставка в тот же день' : n + ' ' + pluralEslavo(n, 'рабочий день', 'рабочих дня', 'рабочих дней'), plazoX: 'X рабочих дней',
+                docs: n => n === 1 ? 'присланного документа' : n + ' присланных документов',
+                tarifa: 'Стоимость присяжного перевода {PAR} {DOCS} составляет {IMPORTE} EUR (с учётом налогов, если они применимы)*.',
+                entrega: 'Ориентировочный срок: {PLAZO}, если вы оформите заказ сейчас{URG}.',
+                urgencia: x => ' (если нужно быстрее, это возможно за доплату за срочность ' + x + ' EUR)',
+                plazoFrase: { x: 'В поле «Deadline» («Date» и «Time») укажите согласованные дату и время доставки.', dia: 'В поле «Deadline» («Date» и «Time») укажите сегодняшнюю дату и время, {HOY} (доставка в тот же день).', normal: 'В поле «Deadline» («Date» и «Time») укажите дату и время доставки: {PLAZO} от сегодняшней даты (например, если вы закажете сегодня, {HOY}, это будет {ENTREGA}).' },
+                pasos: 'Как оформить заказ (сайт на английском или испанском; названия полей приведены ниже на английском, как они отображаются на странице):\n1. Откройте https://tradutema.com/en/personalized-quote/\n2. В двух полях языка выберите {SRC_EN}, затем {TGT_EN}. В поле «Quote Reference» введите {REF}. В поле «Amount» введите {IMPORTE}. Затем выберите способ доставки (PDF по электронной почте, бесплатно, или почтовое отправление). {FRASE_PLAZO}\n3. Нажмите «ADD TO CART», откройте корзину (значок в правом верхнем углу страницы) и перейдите на страницу «Checkout».\n4. Страница «Checkout» — «Billing details»: «Name» (имя), «Surnames» (фамилия), «Company name» (компания, необязательно), «Country» (страна), «Town/City» (город), «Zip code» (почтовый индекс), «Street address» (адрес), «Phone» (телефон), «Email». «Tax ID»: только для компаний из ЕС с номером плательщика НДС (с кодом страны в начале, напр. DE). «Order notes»: комментарии, если есть. Отмечайте «Send the paper copy to a different address» только если бумажный экземпляр нужно отправить на другой адрес, отличный от платёжного.\n5. Выберите способ оплаты: «Card» (карта), PayPal, Bizum, «Bank transfer» (банковский перевод), Apple Pay или Google Pay. Отметьте «I have read and agree to the website terms and conditions» и нажмите «PLACE ORDER».',
+                traducir: 'Чтобы видеть сайт на своём языке: в Chrome меню ⋮ → «Перевести» (на телефоне Chrome предлагает перевод внизу экрана); на iPhone в Safari «aA» в адресной строке → «Перевести».',
+                nombres: 'ВАЖНО – Имена собственные: {SRC} не использует латинский алфавит. Укажите в поле «Order notes» заказа, как латинскими буквами пишутся имена и фамилии, встречающиеся в документах, так же как в паспорте или виде на жительство (NIE).',
+                iva: '*НДС автоматически вычитается при оплате, если клиент находится за пределами ЕС, на Канарских островах, в Сеуте или Мелилье, или если это компания из ЕС с действительным номером плательщика НДС.',
+                bloque: { doc: 'Документ:', docs: 'Документы ({N}):', pagTot: 'Всего страниц: ', pagTrad: 'Страниц для перевода: ', palabras: 'Всего слов: ' },
+                firma: 'Большое спасибо,\n\nJavier Pardo Furness\nПрисяжный переводчик № 2098\nКоординатор Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nЧлен профессиональных ассоциаций переводчиков APTIJ, ASETRAD и IAPTI'
+            },
+            tr: {
+                nombre: 'Turco', locale: 'tr-TR', asunto: 'Yeminli tercüme teklifi', saludo: 'Merhaba,',
+                plazo: n => n === 0 ? 'aynı gün teslim' : n + ' iş günü', plazoX: 'X iş günü',
+                docs: n => n === 1 ? 'gönderdiğiniz belgenin' : 'gönderdiğiniz ' + n + ' belgenin',
+                tarifa: '{PAR} yeminli tercümesi için {DOCS} ücreti {IMPORTE} EUR\'dur (varsa vergiler dahil)*.',
+                entrega: 'Tahmini süre: siparişi şimdi verirseniz {PLAZO}{URG}.',
+                urgencia: x => ' (daha erken gerekiyorsa, ' + x + ' EUR aciliyet ücreti karşılığında mümkündür)',
+                plazoFrase: { x: '«Deadline» («Date» ve «Time») alanına kararlaştırılan teslim tarihini ve saatini girin.', dia: '«Deadline» («Date» ve «Time») alanına bugünün tarihini ve saatini girin, {HOY} (aynı gün teslim).', normal: '«Deadline» («Date» ve «Time») alanına teslim tarihini ve saatini girin: bugünden itibaren {PLAZO} (örneğin bugün, {HOY}, sipariş verirseniz tarih {ENTREGA} olur).' },
+                pasos: 'Sipariş vermek için (site İngilizce veya İspanyolcadır; alan adları aşağıda sayfada göründükleri şekilde İngilizce verilmiştir):\n1. https://tradutema.com/en/personalized-quote/ adresini açın.\n2. İki dil alanında önce {SRC_EN}, sonra {TGT_EN} seçin. «Quote Reference» alanına {REF} yazın. «Amount» alanına {IMPORTE} yazın. Ardından teslim şeklini seçin (e-posta ile PDF, ücretsiz, veya posta ile gönderim). {FRASE_PLAZO}\n3. «ADD TO CART» düğmesine tıklayın, sepeti açın (sayfanın sağ üstündeki simge) ve «Checkout» sayfasına geçin.\n4. «Checkout» sayfası — «Billing details»: «Name» (ad), «Surnames» (soyadı), «Company name» (şirket, isteğe bağlı), «Country» (ülke), «Town/City» (şehir), «Zip code» (posta kodu), «Street address» (adres), «Phone» (telefon), «Email». «Tax ID»: yalnızca AB içi KDV numarası olan AB şirketleri için (başında ülke kodu ile, örn. DE). «Order notes»: varsa notlarınız. «Send the paper copy to a different address» kutusunu yalnızca basılı nüshanın fatura adresinden farklı bir adrese gönderilmesi gerekiyorsa işaretleyin.\n5. Ödeme yöntemini seçin: «Card» (kart), PayPal, Bizum, «Bank transfer» (banka havalesi), Apple Pay veya Google Pay. «I have read and agree to the website terms and conditions» kutusunu işaretleyin ve «PLACE ORDER» düğmesine tıklayın.',
+                traducir: 'Siteyi kendi dilinizde görmek için: Chrome\'da ⋮ menüsü → «Çevir» (telefonda Chrome çeviriyi ekranın altında önerir); iPhone\'da Safari\'de adres çubuğundaki «aA» → «Çevir».',
+                nombres: 'ÖNEMLİ – Özel adlar: {SRC} Latin alfabesini kullanmaz. Belgelerde geçen ad ve soyadların Latin harfleriyle nasıl yazıldığını, pasaportta veya oturma izninde (NIE) göründüğü şekilde, siparişin «Order notes» alanında belirtin.',
+                iva: '*Müşteri AB dışında, Kanarya Adaları\'nda, Ceuta veya Melilla\'da yerleşikse ya da geçerli AB içi KDV numarasına sahip bir AB şirketiyse KDV ödeme sırasında otomatik olarak düşülür.',
+                bloque: { doc: 'Belge:', docs: 'Belgeler ({N}):', pagTot: 'Toplam sayfa: ', pagTrad: 'Çevrilecek sayfa: ', palabras: 'Toplam kelime: ' },
+                firma: 'Teşekkürler,\n\nJavier Pardo Furness\nYeminli Tercüman No. 2098\nTradutema.com Koordinatörü\ninfo@tradutema.com\n+34 670 91 78 60\n\nAPTIJ, ASETRAD ve IAPTI profesyonel çevirmen derneklerinin üyesi'
+            },
+            ar: {
+                nombre: 'Árabe', locale: 'ar-u-nu-latn', asunto: 'عرض سعر ترجمة محلفة', saludo: 'مرحبًا،',
+                plazo: n => n === 0 ? 'التسليم في نفس اليوم' : (n === 1 ? 'يوم عمل واحد' : (n === 2 ? 'يوما عمل' : (n <= 10 ? n + ' أيام عمل' : n + ' يوم عمل'))), plazoX: 'X أيام عمل',
+                docs: n => n === 1 ? 'للمستند المرسل' : 'للمستندات المرسلة (' + n + ')',
+                tarifa: 'سعر الترجمة المحلفة {PAR} {DOCS} هو {IMPORTE} يورو (شاملاً الضرائب إن وُجدت)*.',
+                entrega: 'المدة التقريبية: {PLAZO}، إذا قمتم بالطلب الآن{URG}.',
+                urgencia: x => ' (إذا احتجتم إليها في وقت أقرب، فذلك ممكن مقابل رسوم استعجال قدرها ' + x + ' يورو)',
+                plazoFrase: { x: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم المتفق عليهما.', dia: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت اليوم، {HOY} (التسليم في نفس اليوم).', normal: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم: {PLAZO} بعد تاريخ اليوم (مثلاً، إذا طلبتم اليوم، {HOY}، يكون التاريخ {ENTREGA}).' },
+                pasos: 'لتقديم الطلب (الموقع بالإنجليزية أو الإسبانية؛ أسماء الحقول مذكورة أدناه بالإنجليزية كما تظهر في الصفحة):\n1. افتحوا https://tradutema.com/en/personalized-quote/\n2. في حقلي اللغة اختاروا {SRC_EN} ثم {TGT_EN}. في «Quote Reference» اكتبوا {REF}. في «Amount» اكتبوا {IMPORTE}. ثم اختاروا طريقة التسليم (PDF بالبريد الإلكتروني، مجانًا، أو الإرسال بالبريد). {FRASE_PLAZO}\n3. اضغطوا «ADD TO CART»، ثم افتحوا سلة المشتريات (الأيقونة أعلى يمين الصفحة) وتابعوا إلى صفحة «Checkout».\n4. صفحة «Checkout» — «Billing details»: «Name» (الاسم)، «Surnames» (اللقب)، «Company name» (الشركة، اختياري)، «Country» (البلد)، «Town/City» (المدينة)، «Zip code» (الرمز البريدي)، «Street address» (العنوان)، «Phone» (الهاتف)، «Email» (البريد الإلكتروني). «Tax ID»: فقط لشركات الاتحاد الأوروبي التي لديها رقم ضريبة القيمة المضافة داخل الاتحاد (مع رمز البلد في البداية، مثل DE). «Order notes»: ملاحظات إن وُجدت. لا تحددوا «Send the paper copy to a different address» إلا إذا كان يجب إرسال النسخة الورقية إلى عنوان مختلف عن عنوان الفاتورة.\n5. اختاروا طريقة الدفع: «Card» (بطاقة)، PayPal، Bizum، «Bank transfer» (تحويل بنكي)، Apple Pay أو Google Pay. حددوا «I have read and agree to the website terms and conditions» واضغطوا «PLACE ORDER».',
+                traducir: 'لعرض الموقع بلغتكم: في Chrome، القائمة ⋮ → «ترجمة» (على الهاتف يعرض Chrome الترجمة أسفل الشاشة)؛ على iPhone في Safari، «aA» في شريط العنوان → «ترجمة».',
+                nombres: 'مهم – الأسماء الشخصية: {SRC} لا تستخدم الحروف اللاتينية. يرجى إخبارنا في خانة «Order notes» في الطلب بكيفية كتابة الأسماء والألقاب الواردة في المستندات بالحروف اللاتينية، كما تظهر في جواز السفر أو بطاقة الإقامة (NIE).',
+                iva: '*تُخصم ضريبة القيمة المضافة تلقائيًا عند الدفع إذا كان العميل مقيمًا خارج الاتحاد الأوروبي أو في جزر الكناري أو سبتة أو مليلية، أو إذا كان شركة من الاتحاد الأوروبي لديها رقم ضريبة قيمة مضافة صالح داخل الاتحاد.',
+                bloque: { doc: 'المستند:', docs: 'المستندات ({N}):', pagTot: 'إجمالي الصفحات: ', pagTrad: 'الصفحات المطلوب ترجمتها: ', palabras: 'إجمالي الكلمات: ' },
+                firma: 'شكرًا جزيلاً،\n\nJavier Pardo Furness\nمترجم محلف رقم 2098\nمنسق في Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60\n\nعضو في جمعيات المترجمين المحترفين APTIJ وASETRAD وIAPTI'
+            },
+            zh: {
+                nombre: 'Chino', locale: 'zh-CN', asunto: '宣誓翻译报价', saludo: '您好：',
+                plazo: n => n === 0 ? '当天交付' : n + ' 个工作日', plazoX: 'X 个工作日',
+                docs: n => n === 1 ? '所发送文件' : '所发送的 ' + n + ' 份文件',
+                tarifa: '{DOCS}的宣誓翻译（{PAR}）费用为 {IMPORTE} 欧元（如适用，含税）*。',
+                entrega: '预计交付时间：{PLAZO}（如您现在下单）{URG}。',
+                urgencia: x => '；如需更早交付，可加收 ' + x + ' 欧元加急费',
+                plazoFrase: { x: '在「Deadline」（「Date」和「Time」）中填写约定的交付日期和时间。', dia: '在「Deadline」（「Date」和「Time」）中填写今天的日期和时间，{HOY}（当天交付）。', normal: '在「Deadline」（「Date」和「Time」）中填写交付日期和时间：今天之后 {PLAZO}（例如，如果您今天 {HOY} 下单，日期为 {ENTREGA}）。' },
+                pasos: '下单方法（网站为英文或西班牙文；下面的字段名称均按页面上显示的英文给出）：\n1. 打开 https://tradutema.com/en/personalized-quote/\n2. 在两个语言字段中先选择 {SRC_EN}，再选择 {TGT_EN}。在「Quote Reference」中填写 {REF}。在「Amount」中填写 {IMPORTE}。然后选择交付方式（电子邮件 PDF，免费；或邮寄）。{FRASE_PLAZO}\n3. 点击「ADD TO CART」，打开购物车（页面右上角的图标），进入「Checkout」页面。\n4. 「Checkout」页面 —「Billing details」：「Name」（名）、「Surnames」（姓）、「Company name」（公司，选填）、「Country」（国家）、「Town/City」（城市）、「Zip code」（邮政编码）、「Street address」（地址）、「Phone」（电话）、「Email」（电子邮件）。「Tax ID」：仅限持有欧盟增值税号的欧盟公司填写（号码前加国家代码，如 DE）。「Order notes」：如有备注请填写。只有当纸质版需要寄往与账单地址不同的地址时，才勾选「Send the paper copy to a different address」。\n5. 选择付款方式：「Card」（银行卡）、PayPal、Bizum、「Bank transfer」（银行转账）、Apple Pay 或 Google Pay。勾选「I have read and agree to the website terms and conditions」，然后点击「PLACE ORDER」。',
+                traducir: '如需以您的语言查看网站：在 Chrome 中打开菜单 ⋮ →「翻译」（手机上 Chrome 会在屏幕下方提示翻译）；在 iPhone 的 Safari 中，点击地址栏的「aA」→「翻译」。',
+                nombres: '重要 – 人名：{SRC}不使用拉丁字母。请在订单的「Order notes」栏中告知文件中出现的姓名的拉丁字母写法，与护照或居留证（NIE）上的写法一致。',
+                iva: '*如果客户位于欧盟以外、加那利群岛、休达或梅利利亚，或者是持有有效欧盟增值税号的欧盟公司，付款时将自动扣除增值税。',
+                bloque: { doc: '文件：', docs: '文件（{N}）：', pagTot: '总页数：', pagTrad: '需翻译页数：', palabras: '总字数：' },
+                firma: '非常感谢，\n\nJavier Pardo Furness\n宣誓翻译员 第 2098 号\nTradutema.com 协调员\ninfo@tradutema.com\n+34 670 91 78 60\n\n专业翻译协会 APTIJ、ASETRAD 和 IAPTI 会员'
+            }
+        };
+        // Construye el mensaje en otro idioma con los mismos datos que usan las plantillas ES/EN.
+        // d = { amount, days, hasUrgency, urgency, refId, srcLang, tgtLang, srcLangEn, tgtLangEn, numDocs, fileNames, inventario,
+        //       totalPages, pagesToTranslate, totalWords, hasFiles, hoy, entrega (Date|null), nombresNoLatinos }
+        function construirMensajeOtroIdioma(code, d) {
+            const P = PLANTILLAS_OTROS_IDIOMAS[code];
+            if (!P) return '';
+            const n = parseInt(d.days, 10);
+            const plazoDesconocido = d.days === 'X' || isNaN(n) || n < 0;
+            const enElDia = !plazoDesconocido && esPlazoEnElDia(d.days);
+            const plazoTxt = plazoDesconocido ? P.plazoX : P.plazo(enElDia ? 0 : n);
+            const fmtLargo = { day: 'numeric', month: 'long', year: 'numeric' }, fmtCorto = { day: 'numeric', month: 'long' };
+            const hoyTxt = d.hoy.toLocaleDateString(P.locale, fmtCorto);
+            const entregaTxt = d.entrega ? d.entrega.toLocaleDateString(P.locale, fmtLargo) : '';
+            const par = nombreIdiomaEn(code, d.srcLang) + ' → ' + nombreIdiomaEn(code, d.tgtLang);
+            const rellena = s => s.replace(/\{PAR\}/g, par).replace(/\{DOCS\}/g, P.docs(d.numDocs)).replace(/\{IMPORTE\}/g, d.amount)
+                .replace(/\{PLAZO\}/g, plazoTxt).replace(/\{REF\}/g, d.refId).replace(/\{SRC_EN\}/g, d.srcLangEn).replace(/\{TGT_EN\}/g, d.tgtLangEn)
+                .replace(/\{HOY\}/g, hoyTxt).replace(/\{ENTREGA\}/g, entregaTxt).replace(/\{SRC\}/g, nombreIdiomaEn(code, d.srcLang));
+            const frasePlazo = rellena(plazoDesconocido ? P.plazoFrase.x : (enElDia ? P.plazoFrase.dia : P.plazoFrase.normal));
+            const urg = d.hasUrgency ? P.urgencia(d.urgency) : '';
+            const lineas = [];
+            if (d.hasFiles) {
+                lineas.push(d.numDocs === 1 ? P.bloque.doc : P.bloque.docs.replace('{N}', d.numDocs));
+                d.fileNames.forEach(nm => {
+                    const f = d.inventario[String(nm || '').toLowerCase()];
+                    const pags = f && f.filtro ? textoPaginasFiltro(f.filtro, f.paginas, 'en') : '';
+                    lineas.push('  • ' + nm + pags);
+                });
+            }
+            if (d.totalPages > 0) {
+                lineas.push(P.bloque.pagTot + d.totalPages);
+                if (d.pagesToTranslate > 0) lineas.push(P.bloque.pagTrad + d.pagesToTranslate);
+            }
+            if (d.totalWords > 0) lineas.push(P.bloque.palabras + d.totalWords.toLocaleString(P.locale));
+            const bloque = lineas.length ? '\n---\n' + lineas.join('\n') + '\n---\n' : '';
+            const nota = d.nombresNoLatinos ? '\n' + rellena(P.nombres) + '\n' : '';
+            return P.saludo + '\n\n' + rellena(P.tarifa) + '\n\n' + rellena(P.entrega).replace('{URG}', urg) + '\n\n' +
+                rellena(P.pasos).replace('{FRASE_PLAZO}', frasePlazo) + '\n\n' + P.traducir + '\n' + nota + '\n' + P.iva + '\n' + bloque + '\n' + P.firma;
+        }
+        function asuntoOtroIdioma(code, srcLangEn, tgtLangEn, idPart) {
+            const P = PLANTILLAS_OTROS_IDIOMAS[code];
+            return 'Sworn Translation Quote ' + srcLangEn + ' > ' + tgtLangEn + idPart + (P ? ' · ' + P.asunto : '');
+        }
+        // Idioma de un mensaje guardado, por su saludo (para que la pestaña refleje lo que hay en el cuadro)
+        function detectarIdiomaMensaje(texto) {
+            const t = String(texto || '').trim();
+            if (!t) return '';
+            if (/^Hola[,\s]/i.test(t)) return 'es';
+            if (/^(Hello|Hi|Dear)\b/i.test(t)) return 'en';
+            for (const c of OTROS_IDIOMAS_ORDEN) { const P = PLANTILLAS_OTROS_IDIOMAS[c]; if (P && t.startsWith(P.saludo)) return c; }
+            return '';
+        }
+
+        // v3.11.14: respaldo del texto editado a mano cuando un cambio rehace el mensaje
+        let _mensajeRespaldo = '';
+        function mostrarAvisoMensajeRehecho(mostrar) { const el = document.getElementById('msgAvisoRehecho'); if (el) el.style.display = mostrar ? '' : 'none'; }
+        function pintarEstadoMensaje() { const el = document.getElementById('msgEstadoEditado'); if (el) el.style.display = clientMessageEdited ? '' : 'none'; }
+        function recuperarMensajeAnterior() {
+            const ta = document.getElementById('clientMessageEdit');
+            if (!ta || !_mensajeRespaldo) return;
+            ta.value = _mensajeRespaldo;
+            clientMessageEdited = true;
+            const idioma = detectarIdiomaMensaje(_mensajeRespaldo);
+            if (idioma) { messageLang = idioma; pintarToggleIdioma(); }
+            mostrarAvisoMensajeRehecho(false); pintarEstadoMensaje();
+        }
+        function pintarToggleIdioma() {
+            const otro = PLANTILLAS_OTROS_IDIOMAS[messageLang] ? messageLang : '';
+            document.querySelectorAll('.lang-toggle button').forEach(btn => {
+                const t = btn.textContent.toLowerCase();
+                btn.classList.toggle('active', !otro && ((messageLang === 'es' && t.includes('español')) || (messageLang === 'en' && t.includes('english'))));
+            });
+            const sel = document.getElementById('otroIdiomaSel');
+            if (sel) { sel.value = otro; sel.classList.toggle('active', !!otro); }
+        }
+        function updateClientMessage(opts) {
+            // v3.11.14: un cambio hecho por el usuario (tarifa, plazo, método, idioma, documentos…) rehace el mensaje
+            // aunque estuviera editado a mano: el texto anterior queda de respaldo («↩ Recuperar mi texto»). Un refresco
+            // programático (al abrir el presupuesto, al entrar en el paso 4, al llegar la lista de archivos…) sigue
+            // respetando el texto editado o guardado, como siempre.
+            const _porUsuario = !!(typeof window !== 'undefined' && window.event && window.event.isTrusted);
+            if (clientMessageEdited && !_porUsuario && !(opts && opts.forzar)) return;
+            const _ta = document.getElementById('clientMessageEdit');
+            const _anterior = _ta ? _ta.value : '';
+            const _estabaEditado = clientMessageEdited;
             
             const amount = roundEuroStr(getQuoteAmount()) || 'XXX';
             const days = getQuoteDays() || 'X';
@@ -14877,7 +15229,22 @@ info@tradutema.com
 Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             }
             
+            // v3.11.14: otros idiomas (plantillas fijas)
+            if (PLANTILLAS_OTROS_IDIOMAS[messageLang]) {
+                const _inv = {};
+                try { (inventarioArchivos() || []).forEach(f => { _inv[String(f.nombre || '').toLowerCase()] = f; }); } catch (e) {}
+                const _entregaDate = (days && days !== 'X' && !isNaN(parseInt(days))) ? fechaEntrega(parseInt(days)) : null;
+                message = construirMensajeOtroIdioma(messageLang, {
+                    amount, days, hasUrgency, urgency, refId, srcLang, tgtLang, srcLangEn, tgtLangEn, numDocs, fileNames, inventario: _inv,
+                    totalPages, pagesToTranslate, totalWords, hasFiles, hoy: _hoy, entrega: _entregaDate, nombresNoLatinos: _nombresProp
+                });
+            }
             document.getElementById('clientMessageEdit').value = message;
+            clientMessageEdited = false;
+            if (_estabaEditado && _anterior.trim() && _anterior !== message) _mensajeRespaldo = _anterior;
+            // el aviso «↩ Recuperar mi texto» se mantiene mientras haya respaldo (un segundo refresco no lo borra)
+            mostrarAvisoMensajeRehecho(!!_mensajeRespaldo);
+            pintarEstadoMensaje();
         }
         
         // ====== v3.10.3: IDIOMAS SIN ALFABETO LATINO ======
