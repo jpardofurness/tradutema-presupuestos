@@ -1,4 +1,4 @@
-<!-- TRADUTEMA QUOTES - Gestor de Presupuestos --> 
+<!-- TRADUTEMA QUOTES - Gestor de Presupuestos -->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -156,6 +156,23 @@
         .fact-chip.err::before { content: '❌ '; }
         .fact-chip.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
         .fact-chip.info::before { content: 'ℹ️ '; }
+        .fest-lista { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 3px 12px; font-size: 0.85rem; align-items: center; color: #1e293b; }
+        .fest-lista input[type=checkbox] { width: 16px; height: 16px; margin: 0; }
+        .fest-fecha { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .fest-off { color: #94a3b8; }
+        .fest-off .fest-nombre { text-decoration: line-through; }
+        .fest-tag { font-size: 0.72rem; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+        .fest-tag.nacional { color: #166534; background: #dcfce7; }
+        .fest-tag.andalucia { color: #9a3412; background: #ffedd5; }
+        .fest-tag.casi { color: #1d4ed8; background: #dbeafe; }
+        .fest-tag.hoja { color: #6b21a8; background: #f3e8ff; }
+        .fest-ano { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; font-family: inherit; }
+        .fest-ano.activo { background: #2563eb; color: #fff; border-color: #2563eb; }
+        .fest-quitar { border: none; background: none; color: #94a3b8; cursor: pointer; font-size: 0.9rem; padding: 0 2px; }
+        .fest-quitar:hover { color: #b91c1c; }
+        @media (max-width: 600px) { .fest-lista { grid-template-columns: auto auto 1fr; } .fest-lista .fest-tag { display: none; } }
+        .fact-usar { border: 1px solid #93c5fd; background: #eff6ff; color: #1e40af; border-radius: 6px; padding: 1px 7px; font-size: 0.78rem; cursor: pointer; margin: 0 2px; }
+        .fact-usar:hover { background: #dbeafe; }
         .fact-tabla { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
         .fact-tabla th { background: #f1f5f9; color: #475569; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em; text-align: left; padding: 8px 10px; }
         .fact-tabla td { padding: 8px 10px; border-top: 1px solid #e5e7eb; }
@@ -949,6 +966,24 @@
                 <span id="navCountKeyStatus"></span>
             </div>
 
+            <!-- v3.11.17: festivos del plazo, revisables por año (se guardan en la pestaña Calendario de la hoja) -->
+            <label style="display:block; font-size:0.82rem; color:#475569; margin-top:14px; margin-bottom:4px;">📅 Festivos (para contar el plazo de entrega)</label>
+            <div id="festBloque" style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;background:#fff;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:0.82rem;">
+                    <span style="color:#475569;">Año:</span><span id="festAnos" style="display:flex;gap:6px;flex-wrap:wrap;"></span>
+                    <span id="festResumen" style="color:#94a3b8;margin-left:auto;"></span>
+                </div>
+                <div id="festLista" class="fest-lista"></div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:0.82rem;">
+                    <span style="color:#475569;">Añadir:</span>
+                    <input type="date" id="festNuevaFecha" style="padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;font-family:inherit;width:150px;flex:0 0 auto;">
+                    <input type="text" id="festNuevoNombre" placeholder="Nombre (opcional)" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;width:220px;font-family:inherit;">
+                    <button type="button" class="btn btn-secondary" onclick="festAnadir()" style="font-size:0.8rem;padding:4px 10px;">+ Añadir festivo</button>
+                    <button type="button" class="btn btn-secondary" onclick="festRestablecer()" style="font-size:0.8rem;padding:4px 10px;margin-left:auto;">↺ Volver a los precargados</button>
+                </div>
+                <div id="festNota" style="font-size:0.75rem; color:#94a3b8; margin-top:8px;"></div>
+            </div>
+
             <div style="display:flex;gap:10px;margin-top:10px;"><button class="btn btn-secondary" onclick="saveConfig()" style="flex:1;">💾 Guardar</button><button type="button" class="btn btn-secondary" onclick="hideConfig()" style="flex:0 0 auto;">Cerrar sin guardar</button></div>
         </div>
 
@@ -997,6 +1032,14 @@
                     <div class="home-btn-text">
                         <div class="home-btn-title">Buscar Pedidos</div>
                         <div class="home-btn-desc">Encuentra pedidos antiguos por nombre, teléfono, archivo...</div>
+                    </div>
+                </button>
+                <!-- v3.11.17: Ajustes también desde Inicio (el enlace del pie se queda) -->
+                <button class="home-btn" onclick="showConfig()">
+                    <span class="home-btn-icon">⚙️</span>
+                    <div class="home-btn-text">
+                        <div class="home-btn-title">Ajustes</div>
+                        <div class="home-btn-desc">API, modo local, recuento de palabras, festivos del plazo</div>
                     </div>
                 </button>
 
@@ -1977,8 +2020,8 @@
     <script>
         // TRADUTEMA QUOTES - Gestor de Presupuestos
 
-        const HTML_VERSION = '3.11.14';
-        const HTML_DATE = '17/12/2026';
+        const HTML_VERSION = '3.11.17';
+        const HTML_DATE = '28/12/2026';
         // v3.10.56: versión mínima del Apps Script que esta pantalla necesita.
         // Si el servidor ejecuta una anterior, se avisa en Inicio en vez de
         // fallar con "Acción no reconocida" al usar una función nueva.
@@ -2120,10 +2163,112 @@
         });
 
         // ====== CONFIG ======
+        // ---------- v3.11.17: Ajustes → Festivos ----------
+        let _festUI = null;   // { ano, items: [{ fecha, nombre, tipo, origen 'pre'|'hoja', activo }], dirty, volverAPre }
+        let _festGuardando = false;
+        const FEST_DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+        function festAnosDisponibles() {
+            const y = new Date().getFullYear(); const s = {}; s[y] = 1; s[y + 1] = 1;
+            (calendarioWeb.anosRevisados || []).forEach(a => { if (a >= y) s[a] = 1; });
+            (calendarioWeb.festivosDetalle || []).forEach(f => { const a = parseInt(String(f.fecha).slice(0, 4), 10); if (a >= y) s[a] = 1; });
+            if (_festUI && _festUI.ano) s[_festUI.ano] = 1;
+            return Object.keys(s).map(Number).sort();
+        }
+        function festCargarAno(ano) {
+            ano = parseInt(ano, 10) || new Date().getFullYear();
+            const pre = festivosPrecargados(ano), ef = festivosEfectivos(ano);
+            const items = Object.keys(pre).map(iso => ({ fecha: iso, nombre: (ef.lista[iso] && ef.lista[iso].nombre) || pre[iso].nombre, tipo: pre[iso].tipo, origen: 'pre', activo: ef.revisado ? !!ef.lista[iso] : true }));
+            Object.keys(ef.lista).forEach(iso => { if (!pre[iso]) items.push({ fecha: iso, nombre: ef.lista[iso].nombre, tipo: 'hoja', origen: 'hoja', activo: true }); });
+            items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+            _festUI = { ano: ano, items: items, dirty: false, volverAPre: false, revisado: ef.revisado, estimado: ef.estimado };
+            festRender();
+        }
+        function festFechaCorta(iso) { const d = new Date(iso + 'T12:00:00'); return FEST_DIAS[d.getDay()] + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7); }
+        function festRender() {
+            if (!_festUI) return;
+            const anos = document.getElementById('festAnos'), lista = document.getElementById('festLista'), res = document.getElementById('festResumen'), nota = document.getElementById('festNota');
+            if (!anos || !lista) return;
+            anos.innerHTML = festAnosDisponibles().map(a => `<button type="button" class="fest-ano${a === _festUI.ano ? ' activo' : ''}" onclick="festCambiarAno(${a})">${a}</button>`).join('');
+            const it = _festUI.items;
+            lista.innerHTML = it.map((x, i) => `<input type="checkbox" ${x.activo ? 'checked' : ''} onchange="festToggle(${i})" title="${x.activo ? 'Desmarcar: ese día cuenta como laborable' : 'Marcar: ese día no cuenta para el plazo'}">` +
+                `<span class="fest-fecha${x.activo ? '' : ' fest-off'}">${festFechaCorta(x.fecha)}</span>` +
+                `<span class="${x.activo ? '' : 'fest-off'}"><span class="fest-nombre">${escapeHtml(x.nombre || 'festivo')}</span></span>` +
+                `<span class="fest-tag ${x.tipo}">${FESTIVO_TIPO_TXT[x.tipo] || x.tipo}</span>` +
+                (x.origen === 'hoja' ? `<button type="button" class="fest-quitar" onclick="festQuitar(${i})" title="Quitar este festivo">🗑</button>` : '<span></span>')).join('');
+            const nPre = it.filter(x => x.origen === 'pre').length, nAct = it.filter(x => x.activo).length, nHoja = it.filter(x => x.origen === 'hoja').length;
+            res.textContent = nPre + ' precargados (calendario oficial de Andalucía, sin los locales de Sevilla' + (_festUI.estimado ? '; estimados, aún sin publicar' : '') + ') · ' + nAct + ' activos' + (nHoja ? ' · ' + nHoja + ' añadido' + (nHoja === 1 ? '' : 's') : '') + (_festUI.dirty ? ' · sin guardar' : (_festUI.revisado ? ' · revisado (guardado en la hoja)' : ''));
+            const viejo = apiVersion && apiVersion !== '?' && compararVersiones(apiVersion, '3.7.120') < 0;
+            nota.innerHTML = 'Los precargados son los del BOJA para Andalucía (2026 y 2027 publicados; a partir de 2028, estimados hasta que se publiquen). ' +
+                'Las casillas que desmarques y los que añadas se guardan con <b>Guardar</b> en la pestaña <b>Calendario</b> de la hoja y valen en el PC y en el móvil. El plazo del mensaje al cliente y el aviso «Plazo web» usan esta lista.' +
+                (viejo ? ' <span style="color:#b45309;">⚠️ Para guardar cambios hace falta el Apps Script 3.7.120 (el servidor ejecuta ' + escapeHtml(apiVersion) + ').</span>' : '');
+        }
+        function festCambiarAno(a) {
+            if (_festUI && _festUI.dirty && !confirm('Hay cambios sin guardar en ' + _festUI.ano + '. ¿Descartarlos y cambiar de año?')) return;
+            festCargarAno(a);
+        }
+        function festToggle(i) { if (!_festUI || !_festUI.items[i]) return; _festUI.items[i].activo = !_festUI.items[i].activo; _festUI.dirty = true; _festUI.volverAPre = false; festRender(); }
+        function festQuitar(i) { if (!_festUI || !_festUI.items[i]) return; _festUI.items.splice(i, 1); _festUI.dirty = true; _festUI.volverAPre = false; festRender(); }
+        function festAnadir() {
+            if (!_festUI) return;
+            const fEl = document.getElementById('festNuevaFecha'), nEl = document.getElementById('festNuevoNombre');
+            const f = String(fEl.value || '').trim(), nombre = String(nEl.value || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) { showStatus('Elige la fecha del festivo', 'error'); setTimeout(hideStatus, 3000); return; }
+            if (f.slice(0, 4) !== String(_festUI.ano)) { showStatus('Esa fecha es de ' + f.slice(0, 4) + ': cambia a la pestaña de ese año', 'error'); setTimeout(hideStatus, 4000); return; }
+            const ex = _festUI.items.find(x => x.fecha === f);
+            if (ex) { ex.activo = true; if (nombre) ex.nombre = nombre; }
+            else _festUI.items.push({ fecha: f, nombre: nombre || 'festivo', tipo: 'hoja', origen: 'hoja', activo: true });
+            _festUI.items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+            _festUI.dirty = true; _festUI.volverAPre = false;
+            fEl.value = ''; nEl.value = '';
+            festRender();
+        }
+        function festRestablecer() {
+            if (!_festUI) return;
+            const pre = festivosPrecargados(_festUI.ano);
+            _festUI.items = Object.keys(pre).map(iso => ({ fecha: iso, nombre: pre[iso].nombre, tipo: pre[iso].tipo, origen: 'pre', activo: true })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+            _festUI.dirty = true; _festUI.volverAPre = true;   // al guardar: se borran las filas del año en la hoja (quitar) y mandan los precargados
+            festRender();
+        }
+        // aplica el calendario que devuelve el servidor (y lo deja en la copia local del arranque)
+        function aplicarCalendarioNuevo(c) {
+            if (!c) return;
+            aplicarTarifasWeb({ pageTiers: pageTiers, deliveryRules: deliveryRules, calendar: c });
+            try { const raw = localStorage.getItem('tradutema_boot_cache'); if (raw) { const b = JSON.parse(raw); b.calendar = c; localStorage.setItem('tradutema_boot_cache', JSON.stringify(b)); } } catch (e) {}
+            try { proponerPlazoWeb(); } catch (e) {}
+            try { if (!clientMessageEdited && typeof updateClientMessage === 'function') updateClientMessage(); } catch (e) {}
+        }
+        async function guardarFestivosServidor() {
+            if (!_festUI || !_festUI.dirty) return false;
+            const payload = _festUI.volverAPre ? { action: 'guardarFestivos', ano: _festUI.ano, quitar: true }
+                : { action: 'guardarFestivos', ano: _festUI.ano, festivos: _festUI.items.filter(x => x.activo).map(x => ({ fecha: x.fecha, nombre: x.nombre })) };
+            const r = await apiPost(payload, { retry: true, attempts: 2 });
+            if (!r || !r.success) throw new Error((r && r.error) || 'sin respuesta');
+            aplicarCalendarioNuevo(r.calendar);
+            const ano = _festUI.ano; _festUI = null; festCargarAno(ano);
+            return true;
+        }
+
         function saveConfig() {
             const url = document.getElementById('apiUrl').value.trim();
             if (!url || !url.includes('/exec')) {
                 showStatus('URL inválida. Debe terminar en /exec', 'error');
+                return;
+            }
+            // v3.11.17: primero los festivos (van a la hoja); si falla, Ajustes se queda abierto con los cambios
+            if (_festUI && _festUI.dirty && !_festGuardando) {
+                _festGuardando = true;
+                const anoGuardado = _festUI.ano, quitar = _festUI.volverAPre;
+                showStatus('Guardando los festivos de ' + anoGuardado + ' en la hoja…', 'info');
+                guardarFestivosServidor().then(() => {
+                    _festGuardando = false;
+                    showStatus(quitar ? '✓ Festivos de ' + anoGuardado + ': vuelven los precargados' : '✓ Festivos de ' + anoGuardado + ' guardados en la pestaña Calendario', 'success'); setTimeout(hideStatus, 4000);
+                    saveConfig();
+                }).catch(e => {
+                    _festGuardando = false;
+                    const viejo = apiVersion && apiVersion !== '?' && compararVersiones(apiVersion, '3.7.120') < 0;
+                    showStatus('No se han guardado los festivos: ' + ((e && e.message) || e) + (viejo ? ' — hace falta el Apps Script 3.7.120 (el servidor ejecuta ' + apiVersion + ')' : ''), 'error');
+                    setTimeout(hideStatus, 9000);
+                });
                 return;
             }
             // v3.7.86: si cambia la URL del API, la copia local del catálogo
@@ -2208,6 +2353,7 @@
             const mEl = document.getElementById('uploadMaxMb');
             if (mEl) mEl.value = Math.round(getUploadMaxAutoBytes() / 1048576);
             updateLocalModeUI();   // v3.8.0
+            try { festCargarAno(new Date().getFullYear()); } catch (e) { console.warn('festivos:', e); }   // v3.11.17 (al abrir se descartan cambios no guardados)
         }
 
         // ====== HOME SCREEN ======
@@ -14393,8 +14539,12 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             calendarioWeb = {
                 diasLaborables: (Array.isArray(c.diasLaborables) && c.diasLaborables.length) ? c.diasLaborables.map(Number) : [1, 2, 3, 4, 5],
                 horaCorte: /^\d{1,2}:\d{2}$/.test(String(c.horaCorte || '')) ? String(c.horaCorte) : '18:00',
-                festivos: Array.isArray(c.festivos) ? c.festivos.map(String) : []
+                festivos: Array.isArray(c.festivos) ? c.festivos.map(String) : [],
+                // v3.11.17: nombre de cada festivo de la hoja y años revisados en Ajustes (Apps Script 3.7.120)
+                festivosDetalle: Array.isArray(c.festivosDetalle) ? c.festivosDetalle.map(f => ({ fecha: String(f.fecha || ''), nombre: String(f.nombre || '') })) : (Array.isArray(c.festivos) ? c.festivos.map(f => ({ fecha: String(f), nombre: '' })) : []),
+                anosRevisados: Array.isArray(c.anosRevisados) ? c.anosRevisados.map(Number).filter(Boolean) : []
             };
+            _festivosEfCache = {};
         }
         function tarifaDelPar(src, tgt) {
             return (allTariffs || []).find(t => t.idiomaOrigen === src && t.idiomaDestino === tgt) || null;
@@ -14465,24 +14615,100 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         function fechaIsoLocal(d) {
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
+        // v3.11.17: festivos para contar el plazo = calendario oficial de Andalucía (nacionales + autonómicos), SIN los locales
+        // de Sevilla (los traductores están repartidos por toda España; v3.11.16 los incluía). 2026 y 2027 tal como los publica
+        // el BOJA (Decretos 101/2025 y 84/2026); otros años, calculados (fijos + Jueves/Viernes Santo; domingo → lunes como
+        // hace la Junta). tipo: nacional · andalucia (28/2 y los trasladados del domingo) · casi (Jueves Santo: toda España
+        // menos Cataluña y C. Valenciana). En Ajustes → Festivos se revisan por año y lo revisado va a la pestaña Calendario.
+        const FESTIVOS_ANDALUCIA = {
+            2026: { '2026-01-01': ['Año Nuevo', 'nacional'], '2026-01-06': ['Epifanía del Señor', 'nacional'], '2026-02-28': ['Día de Andalucía', 'andalucia'], '2026-04-02': ['Jueves Santo', 'casi'], '2026-04-03': ['Viernes Santo', 'nacional'],
+                    '2026-05-01': ['Fiesta del Trabajo', 'nacional'], '2026-08-15': ['Asunción de la Virgen', 'nacional'], '2026-10-12': ['Fiesta Nacional de España', 'nacional'], '2026-11-02': ['Todos los Santos (trasladado del domingo 1)', 'andalucia'],
+                    '2026-12-07': ['Día de la Constitución (trasladado del domingo 6)', 'andalucia'], '2026-12-08': ['Inmaculada Concepción', 'nacional'], '2026-12-25': ['Natividad del Señor', 'nacional'] },
+            2027: { '2027-01-01': ['Año Nuevo', 'nacional'], '2027-01-06': ['Epifanía del Señor', 'nacional'], '2027-03-01': ['Día de Andalucía (trasladado del domingo 28/2)', 'andalucia'], '2027-03-25': ['Jueves Santo', 'casi'], '2027-03-26': ['Viernes Santo', 'nacional'],
+                    '2027-05-01': ['Fiesta del Trabajo', 'nacional'], '2027-08-16': ['Asunción de la Virgen (trasladado del domingo 15)', 'andalucia'], '2027-10-12': ['Fiesta Nacional de España', 'nacional'], '2027-11-01': ['Todos los Santos', 'nacional'],
+                    '2027-12-06': ['Día de la Constitución', 'nacional'], '2027-12-08': ['Inmaculada Concepción', 'nacional'], '2027-12-25': ['Natividad del Señor', 'nacional'] }
+        };
+        const FESTIVO_TIPO_TXT = { nacional: 'nacional', andalucia: 'Andalucía', casi: 'casi toda España', hoja: 'añadido por ti' };
+        function domingoDePascua(y) {   // Meeus/Jones/Butcher
+            const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+                h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+                mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(y, mes - 1, dia);
+        }
+        let _festivosCalc = {};
+        // precargados del año: { iso: { nombre, tipo, estimado } }
+        function festivosPrecargados(y) {
+            if (_festivosCalc[y]) return _festivosCalc[y];
+            const out = {};
+            if (FESTIVOS_ANDALUCIA[y]) {
+                Object.keys(FESTIVOS_ANDALUCIA[y]).forEach(iso => { out[iso] = { nombre: FESTIVOS_ANDALUCIA[y][iso][0], tipo: FESTIVOS_ANDALUCIA[y][iso][1], estimado: false }; });
+                return (_festivosCalc[y] = out);
+            }
+            const pon = (dt, nombre, tipo, traslada) => {
+                if (traslada && dt.getDay() === 0) { dt = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1); nombre += ' (trasladado del domingo)'; tipo = 'andalucia'; }
+                out[fechaIsoLocal(dt)] = { nombre: nombre, tipo: tipo, estimado: true };
+            };
+            [[0, 1, 'Año Nuevo', 'nacional'], [0, 6, 'Epifanía del Señor', 'nacional'], [1, 28, 'Día de Andalucía', 'andalucia'], [4, 1, 'Fiesta del Trabajo', 'nacional'], [7, 15, 'Asunción de la Virgen', 'nacional'],
+             [9, 12, 'Fiesta Nacional de España', 'nacional'], [10, 1, 'Todos los Santos', 'nacional'], [11, 6, 'Día de la Constitución', 'nacional'], [11, 8, 'Inmaculada Concepción', 'nacional'], [11, 25, 'Natividad del Señor', 'nacional']]
+                .forEach(x => pon(new Date(y, x[0], x[1]), x[2], x[3], true));
+            const p = domingoDePascua(y), dias = n => new Date(p.getFullYear(), p.getMonth(), p.getDate() + n);
+            pon(dias(-3), 'Jueves Santo', 'casi'); pon(dias(-2), 'Viernes Santo', 'nacional');
+            return (_festivosCalc[y] = out);
+        }
+        // Los que cuentan en un año. Año revisado en Ajustes (marca «FestivosAño» en la pestaña Calendario): SOLO las filas
+        // «Festivo» de la hoja. Año sin revisar: precargados + las filas «Festivo» que hubiera.
+        let _festivosEfCache = {};
+        function festivosEfectivos(y) {
+            if (_festivosEfCache[y]) return _festivosEfCache[y];
+            const pre = festivosPrecargados(y), out = {}, hoja = {};
+            (calendarioWeb.festivosDetalle || []).forEach(f => { if (String(f.fecha).slice(0, 4) === String(y)) hoja[f.fecha] = String(f.nombre || ''); });
+            const revisado = (calendarioWeb.anosRevisados || []).indexOf(y) > -1;
+            if (!revisado) Object.keys(pre).forEach(iso => { out[iso] = { nombre: pre[iso].nombre, tipo: pre[iso].tipo, estimado: pre[iso].estimado, origen: 'pre' }; });
+            Object.keys(hoja).forEach(iso => { out[iso] = { nombre: hoja[iso] || (pre[iso] ? pre[iso].nombre : 'festivo'), tipo: pre[iso] ? pre[iso].tipo : 'hoja', estimado: false, origen: pre[iso] ? 'pre' : 'hoja' }; });
+            return (_festivosEfCache[y] = { lista: out, revisado: revisado, nPre: Object.keys(pre).length, estimado: Object.keys(pre).some(k => pre[k].estimado) });
+        }
+        // nombre del festivo de ese día ('' si no lo es)
+        function nombreFestivo(d) {
+            const e = festivosEfectivos(d.getFullYear()).lista[fechaIsoLocal(d)];
+            return e ? e.nombre : '';
+        }
+        function textoFestivosAjuste(y) {
+            const e = festivosEfectivos(y), n = Object.keys(e.lista).length;
+            return 'festivos ' + y + ': ' + n + (e.revisado ? ' (revisados en Ajustes)' : ' precargados (calendario de Andalucía, sin locales' + (e.estimado ? ', estimados' : '') + '; se revisan en Ajustes)');
+        }
         function esDiaLaborable(d) {
             if (calendarioWeb.diasLaborables.indexOf(d.getDay()) === -1) return false;
-            return calendarioWeb.festivos.indexOf(fechaIsoLocal(d)) === -1;
+            return !nombreFestivo(d);
         }
         // Entrega = `dias` laborables contados desde hoy si es antes de la hora
         // de corte (18:00) y desde mañana si es después; se saltan fines de
-        // semana y festivos de la pestaña Calendario.
-        function fechaEntrega(dias, ahora) {
+        // semana y festivos (Sevilla + pestaña Calendario). Devuelve también los festivos
+        // entre semana que ha saltado, para decirlos en el mensaje y en el aviso del paso 4.
+        function fechaEntregaDetalle(dias, ahora) {
             ahora = ahora || new Date();
             const d = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
-            if (esPlazoEnElDia(dias)) return d;   // v3.10.67: entrega en el día = hoy
+            const festivos = [];
+            if (esPlazoEnElDia(dias)) return { fecha: d, festivos: festivos };   // v3.10.67: entrega en el día = hoy
             const hm = String(calendarioWeb.horaCorte || '18:00').split(':');
             const corte = (parseInt(hm[0]) || 18) * 60 + (parseInt(hm[1]) || 0);
             if (ahora.getHours() * 60 + ahora.getMinutes() >= corte) d.setDate(d.getDate() + 1);
             let n = 0; const total = Math.max(0, parseInt(dias) || 0);
             let guarda = 0;
-            while (n < total && guarda++ < 400) { d.setDate(d.getDate() + 1); if (esDiaLaborable(d)) n++; }
-            return d;
+            while (n < total && guarda++ < 400) {
+                d.setDate(d.getDate() + 1);
+                if (esDiaLaborable(d)) n++;
+                else if (calendarioWeb.diasLaborables.indexOf(d.getDay()) > -1) festivos.push({ fecha: new Date(d.getTime()), nombre: nombreFestivo(d) });
+            }
+            return { fecha: d, festivos: festivos };
+        }
+        function fechaEntrega(dias, ahora) { return fechaEntregaDetalle(dias, ahora).fecha; }
+        // «; el 25 de diciembre es festivo» / «; 25 December is a public holiday» (vacío si no se saltó ninguno)
+        function notaFestivos(festivos, lang) {
+            if (!festivos || !festivos.length) return '';
+            const loc = lang === 'en' ? 'en-GB' : 'es-ES';
+            const fs = festivos.map(f => f.fecha.toLocaleDateString(loc, { day: 'numeric', month: 'long' }));
+            if (lang === 'en') return '; ' + fs.join(' and ') + (fs.length === 1 ? ' is a public holiday' : ' are public holidays');
+            return '; ' + (fs.length === 1 ? 'el ' + fs[0] + ' es festivo' : 'los días ' + fs.slice(0, -1).join(', ') + ' y ' + fs[fs.length - 1] + ' son festivos');
         }
         function _fechaLarga(d, lang) {
             return d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -14503,7 +14729,9 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const vacio = String(el.value || '').trim() === '';
             if (vacio) { el.value = regla.dias; el.title = 'Plazo estándar según la web (' + regla.desde + '-' + regla.hasta + ' págs.)'; }
             if (hint) {
-                const fecha = fechaEntrega(regla.dias);
+                const _det = fechaEntregaDetalle(regla.dias);
+                const fecha = _det.fecha;
+                const _salta = _det.festivos.length ? ' · salta ' + _det.festivos.map(f => f.fecha.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + ' ' + f.nombre.replace(/ \(.*\)$/, '')).join(', ') : '';   // v3.11.16
                 const actualTxt = String(el.value || '').trim();
                 const actual = parseInt(actualTxt, 10);
                 const corto = actualTxt !== '' && !isNaN(actual) && actual >= 0 && actual < regla.dias;
@@ -14520,12 +14748,12 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 }
                 // v3.10.86: una línea; la regla y el calendario, en el ⓘ. Un plazo más corto que el estándar sigue a la vista.
                 const _detalle = `${budgetData.sourceLang || ''} → ${budgetData.targetLang || ''}, ${pages} págs. (regla ${regla.desde}-${regla.hasta}: ${regla.dias} día${regla.dias === 1 ? '' : 's'}) · pedido antes de las ${calendarioWeb.horaCorte} · ` +
-                    `${calendarioWeb.festivos.length ? calendarioWeb.festivos.length + ' festivo(s) en Calendario' : 'sin festivos'}.` +
+                    `${textoFestivosAjuste(new Date().getFullYear())}.` +
                     (vacio ? ' Propuesto en «Plazo»; puedes cambiarlo (0 = entrega en el día).' : '');
                 const _notaCorta = corto
                     ? ` · ⚡ <b>indicado: ${esPlazoEnElDia(actual) ? 'en el día' : actual + ' día' + (actual === 1 ? '' : 's')}</b> (${esPlazoEnElDia(actual) ? 'hoy, ' : ''}${_fechaLarga(fechaEntrega(actual))}), más corto que el estándar`
                     : '';
-                hint.innerHTML = `📅 <b>Plazo web:</b> ${regla.dias} día${regla.dias === 1 ? '' : 's'} laborable${regla.dias === 1 ? '' : 's'} → <b>${_fechaLarga(fecha)}</b>${_notaCorta}` + ib(_detalle, 'right');
+                hint.innerHTML = `📅 <b>Plazo web:</b> ${regla.dias} día${regla.dias === 1 ? '' : 's'} laborable${regla.dias === 1 ? '' : 's'} → <b>${_fechaLarga(fecha)}</b>${_salta}${_notaCorta}` + ib(_detalle, 'right');
             }
             return regla;
         }
@@ -14763,7 +14991,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Le tarif pour la traduction assermentée {PAR} {DOCS} est de {IMPORTE} EUR (taxes comprises, le cas échéant)*.',
                 entrega: 'Délai approximatif : {PLAZO}, si vous passez commande maintenant{URG}.',
                 urgencia: x => ' (si vous en avez besoin plus tôt, c\'est possible moyennant un supplément d\'urgence de ' + x + ' EUR)',
-                plazoFrase: { x: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison convenues.', dia: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure d\'aujourd\'hui, {HOY} (livraison le jour même).', normal: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison : {PLAZO} après la date d\'aujourd\'hui (par exemple, si vous commandez aujourd\'hui, {HOY}, la date serait le {ENTREGA}).' },
+                plazoFrase: { x: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison convenues.', dia: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure d\'aujourd\'hui, {HOY} (livraison le jour même).', normal: 'Dans « Deadline » (« Date » et « Time »), indiquez la date et l\'heure de livraison : {PLAZO} après la date d\'aujourd\'hui (par exemple, si vous commandez aujourd\'hui, {HOY}, la date serait le {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Pour passer commande (le site est en anglais ou en espagnol ; les noms des champs sont indiqués ci-dessous en anglais, tels qu\'ils apparaissent sur la page) :\n1. Ouvrez https://tradutema.com/en/personalized-quote/\n2. Dans les deux champs de langue, sélectionnez {SRC_EN} puis {TGT_EN}. Dans « Quote Reference », saisissez {REF}. Dans « Amount », saisissez {IMPORTE}. Choisissez ensuite le mode de livraison (PDF par e-mail, gratuit, ou envoi postal). {FRASE_PLAZO}\n3. Cliquez sur « ADD TO CART », puis ouvrez le panier (icône en haut à droite de la page) et poursuivez jusqu\'à la page « Checkout ».\n4. Page « Checkout » — « Billing details » : « Name » (prénom), « Surnames » (nom), « Company name » (société, facultatif), « Country » (pays), « Town/City » (ville), « Zip code » (code postal), « Street address » (adresse), « Phone » (téléphone), « Email ». « Tax ID » : uniquement pour les entreprises de l\'UE ayant un numéro de TVA intracommunautaire (avec le code pays au début, ex. FR). « Order notes » : commentaires éventuels. Ne cochez « Send the paper copy to a different address » que si l\'exemplaire papier doit être envoyé à une autre adresse que celle de facturation.\n5. Choisissez le mode de paiement : « Card » (carte bancaire), PayPal, Bizum, « Bank transfer » (virement), Apple Pay ou Google Pay. Cochez « I have read and agree to the website terms and conditions » et cliquez sur « PLACE ORDER ».',
                 traducir: 'Pour afficher le site dans votre langue : dans Chrome, menu ⋮ → « Traduire » (sur mobile, Chrome propose la traduction en bas de l\'écran) ; sur iPhone, dans Safari, « aA » dans la barre d\'adresse → « Traduire ».',
                 nombres: 'IMPORTANT – Noms propres : {SRC} n\'utilise pas l\'alphabet latin. Indiquez-nous dans la case « Order notes » de la commande comment s\'écrivent en caractères latins les noms et prénoms figurant dans les documents, tels qu\'ils apparaissent sur le passeport ou le titre de séjour (NIE).',
@@ -14778,7 +15006,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Der Preis für die beglaubigte Übersetzung {PAR} {DOCS} beträgt {IMPORTE} EUR (inkl. Steuern, sofern anwendbar)*.',
                 entrega: 'Voraussichtliche Lieferzeit: {PLAZO}, wenn Sie jetzt bestellen{URG}.',
                 urgencia: x => ' (falls Sie die Übersetzung früher benötigen, ist das gegen einen Eilzuschlag von ' + x + ' EUR möglich)',
-                plazoFrase: { x: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das vereinbarte Lieferdatum und die Uhrzeit ein.', dia: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das heutige Datum und die Uhrzeit ein, {HOY} (Lieferung am selben Tag).', normal: 'Geben Sie unter „Deadline“ („Date“ und „Time“) Lieferdatum und Uhrzeit ein: {PLAZO} nach dem heutigen Datum (wenn Sie zum Beispiel heute, am {HOY}, bestellen, wäre das der {ENTREGA}).' },
+                plazoFrase: { x: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das vereinbarte Lieferdatum und die Uhrzeit ein.', dia: 'Geben Sie unter „Deadline“ („Date“ und „Time“) das heutige Datum und die Uhrzeit ein, {HOY} (Lieferung am selben Tag).', normal: 'Geben Sie unter „Deadline“ („Date“ und „Time“) Lieferdatum und Uhrzeit ein: {PLAZO} nach dem heutigen Datum (wenn Sie zum Beispiel heute, am {HOY}, bestellen, wäre das der {ENTREGA}{FESTIVOS}).' },
                 pasos: 'So bestellen Sie (die Website gibt es auf Englisch und Spanisch; die Feldnamen stehen unten auf Englisch, so wie sie auf der Seite erscheinen):\n1. Öffnen Sie https://tradutema.com/en/personalized-quote/\n2. Wählen Sie in den beiden Sprachfeldern {SRC_EN} und dann {TGT_EN}. Geben Sie unter „Quote Reference“ {REF} ein. Geben Sie unter „Amount“ {IMPORTE} ein. Wählen Sie dann die Lieferart (PDF per E-Mail, kostenlos, oder Postversand). {FRASE_PLAZO}\n3. Klicken Sie auf „ADD TO CART“, öffnen Sie den Warenkorb (Symbol oben rechts auf der Seite) und gehen Sie weiter zur Seite „Checkout“.\n4. Seite „Checkout“ – „Billing details“: „Name“ (Vorname), „Surnames“ (Nachname), „Company name“ (Firma, optional), „Country“ (Land), „Town/City“ (Ort), „Zip code“ (Postleitzahl), „Street address“ (Straße und Hausnummer), „Phone“ (Telefon), „Email“. „Tax ID“: nur für Unternehmen in der EU mit einer Umsatzsteuer-Identifikationsnummer (mit dem Ländercode am Anfang, z. B. DE). „Order notes“: etwaige Anmerkungen. Setzen Sie das Häkchen bei „Send the paper copy to a different address“ nur, wenn das Papierexemplar an eine andere Adresse als die Rechnungsadresse geschickt werden soll.\n5. Wählen Sie die Zahlungsart: „Card“ (Kreditkarte), PayPal, Bizum, „Bank transfer“ (Überweisung), Apple Pay oder Google Pay. Setzen Sie das Häkchen bei „I have read and agree to the website terms and conditions“ und klicken Sie auf „PLACE ORDER“.',
                 traducir: 'So sehen Sie die Website in Ihrer Sprache: in Chrome über das Menü ⋮ → „Übersetzen“ (auf dem Handy bietet Chrome die Übersetzung unten auf dem Bildschirm an); auf dem iPhone in Safari über „aA“ in der Adressleiste → „Übersetzen“.',
                 nombres: 'WICHTIG – Eigennamen: {SRC} verwendet nicht das lateinische Alphabet. Bitte teilen Sie uns im Feld „Order notes“ der Bestellung mit, wie die in den Dokumenten vorkommenden Vor- und Nachnamen in lateinischen Buchstaben geschrieben werden, so wie sie im Reisepass oder in der Aufenthaltskarte (NIE) stehen.',
@@ -14793,7 +15021,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'La tariffa per la traduzione giurata {PAR} {DOCS} è di {IMPORTE} EUR (imposte incluse, se applicabili)*.',
                 entrega: 'Tempi di consegna stimati: {PLAZO}, se effettua l\'ordine ora{URG}.',
                 urgencia: x => ' (se le serve prima, è possibile con un supplemento di urgenza di ' + x + ' EUR)',
-                plazoFrase: { x: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di consegna concordate.', dia: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di oggi, {HOY} (consegna in giornata).', normal: 'In « Deadline » (« Date » e « Time ») indichi data e ora di consegna: {PLAZO} dopo la data di oggi (per esempio, se ordina oggi, {HOY}, la data sarebbe il {ENTREGA}).' },
+                plazoFrase: { x: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di consegna concordate.', dia: 'In « Deadline » (« Date » e « Time ») indichi la data e l\'ora di oggi, {HOY} (consegna in giornata).', normal: 'In « Deadline » (« Date » e « Time ») indichi data e ora di consegna: {PLAZO} dopo la data di oggi (per esempio, se ordina oggi, {HOY}, la data sarebbe il {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Per effettuare l\'ordine (il sito è in inglese o in spagnolo; i nomi dei campi sono indicati qui sotto in inglese, così come compaiono nella pagina):\n1. Apra https://tradutema.com/en/personalized-quote/\n2. Nei due campi delle lingue selezioni {SRC_EN} e poi {TGT_EN}. In « Quote Reference » inserisca {REF}. In « Amount » inserisca {IMPORTE}. Scelga poi la modalità di consegna (PDF via e-mail, gratuito, oppure spedizione postale). {FRASE_PLAZO}\n3. Clicchi su « ADD TO CART », apra il carrello (icona in alto a destra della pagina) e prosegua fino alla pagina « Checkout ».\n4. Pagina « Checkout » — « Billing details »: « Name » (nome), « Surnames » (cognome), « Company name » (azienda, facoltativo), « Country » (paese), « Town/City » (città), « Zip code » (CAP), « Street address » (indirizzo), « Phone » (telefono), « Email ». « Tax ID »: solo per le aziende dell\'UE con partita IVA intracomunitaria (con il codice del paese all\'inizio, es. IT). « Order notes »: eventuali commenti. Spunti « Send the paper copy to a different address » solo se la copia cartacea deve essere spedita a un indirizzo diverso da quello di fatturazione.\n5. Scelga il metodo di pagamento: « Card » (carta), PayPal, Bizum, « Bank transfer » (bonifico), Apple Pay o Google Pay. Spunti « I have read and agree to the website terms and conditions » e clicchi su « PLACE ORDER ».',
                 traducir: 'Per vedere il sito nella sua lingua: in Chrome, menu ⋮ → « Traduci » (sul cellulare Chrome propone la traduzione in basso sullo schermo); su iPhone, in Safari, « aA » nella barra degli indirizzi → « Traduci ».',
                 nombres: 'IMPORTANTE – Nomi propri: {SRC} non usa l\'alfabeto latino. Ci indichi nella casella « Order notes » dell\'ordine come si scrivono in caratteri latini i nomi e i cognomi che compaiono nei documenti, così come figurano nel passaporto o nel permesso di soggiorno (NIE).',
@@ -14808,7 +15036,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'O preço da tradução juramentada {PAR} {DOCS} é de {IMPORTE} EUR (impostos incluídos, se aplicáveis)*.',
                 entrega: 'Prazo aproximado: {PLAZO}, se fizer o pedido agora{URG}.',
                 urgencia: x => ' (se precisar antes, é possível com um suplemento de urgência de ' + x + ' EUR)',
-                plazoFrase: { x: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega combinadas.', dia: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de hoje, {HOY} (entrega no próprio dia).', normal: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega: {PLAZO} após a data de hoje (por exemplo, se fizer o pedido hoje, {HOY}, a data seria {ENTREGA}).' },
+                plazoFrase: { x: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega combinadas.', dia: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de hoje, {HOY} (entrega no próprio dia).', normal: 'Em « Deadline » (« Date » e « Time »), indique a data e a hora de entrega: {PLAZO} após a data de hoje (por exemplo, se fizer o pedido hoje, {HOY}, a data seria {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Para fazer o pedido (o site está em inglês ou em espanhol; os nomes dos campos são indicados abaixo em inglês, tal como aparecem na página):\n1. Abra https://tradutema.com/en/personalized-quote/\n2. Nos dois campos de idioma, selecione {SRC_EN} e depois {TGT_EN}. Em « Quote Reference », escreva {REF}. Em « Amount », escreva {IMPORTE}. Escolha depois a forma de entrega (PDF por e-mail, gratuito, ou envio postal). {FRASE_PLAZO}\n3. Clique em « ADD TO CART », abra o carrinho (ícone no canto superior direito da página) e continue até à página « Checkout ».\n4. Página « Checkout » — « Billing details »: « Name » (nome próprio), « Surnames » (apelidos), « Company name » (empresa, opcional), « Country » (país), « Town/City » (localidade), « Zip code » (código postal), « Street address » (morada), « Phone » (telefone), « Email ». « Tax ID »: apenas para empresas da UE com número de IVA intracomunitário (com o código do país no início, p. ex. PT). « Order notes »: comentários, se os houver. Marque « Send the paper copy to a different address » apenas se a cópia em papel dever ser enviada para uma morada diferente da de faturação.\n5. Escolha o método de pagamento: « Card » (cartão), PayPal, Bizum, « Bank transfer » (transferência bancária), Apple Pay ou Google Pay. Marque « I have read and agree to the website terms and conditions » e clique em « PLACE ORDER ».',
                 traducir: 'Para ver o site no seu idioma: no Chrome, menu ⋮ → « Traduzir » (no telemóvel, o Chrome propõe a tradução na parte inferior do ecrã); no iPhone, no Safari, « aA » na barra de endereço → « Traduzir ».',
                 nombres: 'IMPORTANTE – Nomes próprios: {SRC} não usa o alfabeto latino. Indique-nos na caixa « Order notes » do pedido como se escrevem em caracteres latinos os nomes e apelidos que aparecem nos documentos, tal como constam no passaporte ou na autorização de residência (NIE).',
@@ -14823,7 +15051,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Het tarief voor de beëdigde vertaling {PAR} {DOCS} bedraagt {IMPORTE} EUR (inclusief belastingen, indien van toepassing)*.',
                 entrega: 'Geschatte levertijd: {PLAZO}, als u nu bestelt{URG}.',
                 urgencia: x => ' (als u de vertaling eerder nodig heeft, kan dat tegen een spoedtoeslag van ' + x + ' EUR)',
-                plazoFrase: { x: 'Vul bij „Deadline” („Date” en „Time”) de afgesproken leverdatum en -tijd in.', dia: 'Vul bij „Deadline” („Date” en „Time”) de datum en tijd van vandaag in, {HOY} (levering op dezelfde dag).', normal: 'Vul bij „Deadline” („Date” en „Time”) de leverdatum en -tijd in: {PLAZO} na vandaag (als u bijvoorbeeld vandaag, {HOY}, bestelt, is dat {ENTREGA}).' },
+                plazoFrase: { x: 'Vul bij „Deadline” („Date” en „Time”) de afgesproken leverdatum en -tijd in.', dia: 'Vul bij „Deadline” („Date” en „Time”) de datum en tijd van vandaag in, {HOY} (levering op dezelfde dag).', normal: 'Vul bij „Deadline” („Date” en „Time”) de leverdatum en -tijd in: {PLAZO} na vandaag (als u bijvoorbeeld vandaag, {HOY}, bestelt, is dat {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Zo bestelt u (de website is in het Engels of Spaans; de veldnamen staan hieronder in het Engels, zoals ze op de pagina verschijnen):\n1. Open https://tradutema.com/en/personalized-quote/\n2. Kies in de twee taalvelden {SRC_EN} en daarna {TGT_EN}. Vul bij „Quote Reference” {REF} in. Vul bij „Amount” {IMPORTE} in. Kies daarna de leverwijze (pdf per e-mail, gratis, of per post). {FRASE_PLAZO}\n3. Klik op „ADD TO CART”, open de winkelwagen (icoon rechtsboven op de pagina) en ga door naar de pagina „Checkout”.\n4. Pagina „Checkout” – „Billing details”: „Name” (voornaam), „Surnames” (achternaam), „Company name” (bedrijf, optioneel), „Country” (land), „Town/City” (plaats), „Zip code” (postcode), „Street address” (adres), „Phone” (telefoon), „Email”. „Tax ID”: alleen voor EU-bedrijven met een intracommunautair btw-nummer (met de landcode vooraan, bv. NL). „Order notes”: eventuele opmerkingen. Vink „Send the paper copy to a different address” alleen aan als het papieren exemplaar naar een ander adres dan het factuuradres moet.\n5. Kies de betaalwijze: „Card” (kaart), PayPal, Bizum, „Bank transfer” (overschrijving), Apple Pay of Google Pay. Vink „I have read and agree to the website terms and conditions” aan en klik op „PLACE ORDER”.',
                 traducir: 'Om de website in uw taal te zien: in Chrome via het menu ⋮ → „Vertalen” (op de telefoon biedt Chrome de vertaling onderaan het scherm aan); op de iPhone in Safari via „aA” in de adresbalk → „Vertalen”.',
                 nombres: 'BELANGRIJK – Eigennamen: {SRC} gebruikt niet het Latijnse alfabet. Geef in het veld „Order notes” van de bestelling aan hoe de voor- en achternamen uit de documenten in Latijnse letters worden geschreven, zoals in het paspoort of de verblijfsvergunning (NIE).',
@@ -14838,7 +15066,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Cena tłumaczenia przysięgłego {PAR} {DOCS} wynosi {IMPORTE} EUR (z podatkami, jeśli mają zastosowanie)*.',
                 entrega: 'Szacowany czas realizacji: {PLAZO}, jeśli złożą Państwo zamówienie teraz{URG}.',
                 urgencia: x => ' (jeśli potrzebują Państwo tłumaczenia szybciej, jest to możliwe za dopłatą za pilność w wysokości ' + x + ' EUR)',
-                plazoFrase: { x: 'W polu „Deadline” („Date” i „Time”) proszę wpisać uzgodnioną datę i godzinę dostawy.', dia: 'W polu „Deadline” („Date” i „Time”) proszę wpisać dzisiejszą datę i godzinę, {HOY} (realizacja tego samego dnia).', normal: 'W polu „Deadline” („Date” i „Time”) proszę wpisać datę i godzinę dostawy: {PLAZO} od dzisiejszej daty (na przykład, jeśli zamówią Państwo dzisiaj, {HOY}, będzie to {ENTREGA}).' },
+                plazoFrase: { x: 'W polu „Deadline” („Date” i „Time”) proszę wpisać uzgodnioną datę i godzinę dostawy.', dia: 'W polu „Deadline” („Date” i „Time”) proszę wpisać dzisiejszą datę i godzinę, {HOY} (realizacja tego samego dnia).', normal: 'W polu „Deadline” („Date” i „Time”) proszę wpisać datę i godzinę dostawy: {PLAZO} od dzisiejszej daty (na przykład, jeśli zamówią Państwo dzisiaj, {HOY}, będzie to {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Jak złożyć zamówienie (strona jest po angielsku lub po hiszpańsku; nazwy pól podano poniżej po angielsku, tak jak widać je na stronie):\n1. Proszę otworzyć https://tradutema.com/en/personalized-quote/\n2. W dwóch polach języka proszę wybrać {SRC_EN}, a następnie {TGT_EN}. W polu „Quote Reference” proszę wpisać {REF}. W polu „Amount” proszę wpisać {IMPORTE}. Następnie proszę wybrać sposób dostawy (PDF e-mailem, bezpłatnie, lub wysyłka pocztą). {FRASE_PLAZO}\n3. Proszę kliknąć „ADD TO CART”, otworzyć koszyk (ikona w prawym górnym rogu strony) i przejść do strony „Checkout”.\n4. Strona „Checkout” – „Billing details”: „Name” (imię), „Surnames” (nazwisko), „Company name” (firma, opcjonalnie), „Country” (kraj), „Town/City” (miejscowość), „Zip code” (kod pocztowy), „Street address” (adres), „Phone” (telefon), „Email”. „Tax ID”: tylko dla firm z UE posiadających numer VAT UE (z kodem kraju na początku, np. PL). „Order notes”: ewentualne uwagi. Pole „Send the paper copy to a different address” proszę zaznaczyć tylko wtedy, gdy egzemplarz papierowy ma zostać wysłany na inny adres niż adres rozliczeniowy.\n5. Proszę wybrać metodę płatności: „Card” (karta), PayPal, Bizum, „Bank transfer” (przelew), Apple Pay lub Google Pay. Proszę zaznaczyć „I have read and agree to the website terms and conditions” i kliknąć „PLACE ORDER”.',
                 traducir: 'Aby zobaczyć stronę w swoim języku: w Chrome menu ⋮ → „Przetłumacz” (na telefonie Chrome proponuje tłumaczenie u dołu ekranu); na iPhonie w Safari „aA” na pasku adresu → „Przetłumacz”.',
                 nombres: 'WAŻNE – Nazwy własne: {SRC} nie używa alfabetu łacińskiego. W polu „Order notes” zamówienia proszę podać, jak zapisuje się literami łacińskimi imiona i nazwiska występujące w dokumentach, tak jak w paszporcie lub karcie pobytu (NIE).',
@@ -14853,7 +15081,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Tariful pentru traducerea autorizată {PAR} {DOCS} este de {IMPORTE} EUR (taxe incluse, dacă este cazul)*.',
                 entrega: 'Termen estimat: {PLAZO}, dacă plasați comanda acum{URG}.',
                 urgencia: x => ' (dacă aveți nevoie mai repede, este posibil cu un supliment de urgență de ' + x + ' EUR)',
-                plazoFrase: { x: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare convenite.', dia: 'La „Deadline” („Date” și „Time”), indicați data și ora de astăzi, {HOY} (livrare în aceeași zi).', normal: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare: {PLAZO} după data de astăzi (de exemplu, dacă plasați comanda astăzi, {HOY}, data ar fi {ENTREGA}).' },
+                plazoFrase: { x: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare convenite.', dia: 'La „Deadline” („Date” și „Time”), indicați data și ora de astăzi, {HOY} (livrare în aceeași zi).', normal: 'La „Deadline” („Date” și „Time”), indicați data și ora de livrare: {PLAZO} după data de astăzi (de exemplu, dacă plasați comanda astăzi, {HOY}, data ar fi {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Pentru a plasa comanda (site-ul este în engleză sau în spaniolă; numele câmpurilor sunt indicate mai jos în engleză, așa cum apar pe pagină):\n1. Deschideți https://tradutema.com/en/personalized-quote/\n2. În cele două câmpuri de limbă, selectați {SRC_EN} și apoi {TGT_EN}. La „Quote Reference”, introduceți {REF}. La „Amount”, introduceți {IMPORTE}. Alegeți apoi modul de livrare (PDF prin e-mail, gratuit, sau trimitere prin poștă). {FRASE_PLAZO}\n3. Dați clic pe „ADD TO CART”, deschideți coșul (pictograma din dreapta sus a paginii) și continuați până la pagina „Checkout”.\n4. Pagina „Checkout” – „Billing details”: „Name” (prenume), „Surnames” (nume de familie), „Company name” (firmă, opțional), „Country” (țară), „Town/City” (localitate), „Zip code” (cod poștal), „Street address” (adresă), „Phone” (telefon), „Email”. „Tax ID”: doar pentru firmele din UE cu cod de TVA intracomunitar (cu codul țării la început, de ex. RO). „Order notes”: eventuale comentarii. Bifați „Send the paper copy to a different address” doar dacă exemplarul pe hârtie trebuie trimis la o altă adresă decât cea de facturare.\n5. Alegeți metoda de plată: „Card”, PayPal, Bizum, „Bank transfer” (transfer bancar), Apple Pay sau Google Pay. Bifați „I have read and agree to the website terms and conditions” și dați clic pe „PLACE ORDER”.',
                 traducir: 'Pentru a vedea site-ul în limba dumneavoastră: în Chrome, meniul ⋮ → „Traduceți” (pe telefon, Chrome propune traducerea în partea de jos a ecranului); pe iPhone, în Safari, „aA” din bara de adrese → „Traduceți”.',
                 nombres: 'IMPORTANT – Nume proprii: {SRC} nu folosește alfabetul latin. Indicați-ne în caseta „Order notes” a comenzii cum se scriu cu caractere latine numele și prenumele care apar în documente, așa cum figurează în pașaport sau în permisul de ședere (NIE).',
@@ -14868,7 +15096,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Вартість присяжного перекладу {PAR} {DOCS} становить {IMPORTE} EUR (з податками, якщо вони застосовуються)*.',
                 entrega: 'Орієнтовний термін: {PLAZO}, якщо ви оформите замовлення зараз{URG}.',
                 urgencia: x => ' (якщо потрібно швидше, це можливо за додаткову плату за терміновість ' + x + ' EUR)',
-                plazoFrase: { x: 'У полі «Deadline» («Date» і «Time») вкажіть узгоджені дату й час доставки.', dia: 'У полі «Deadline» («Date» і «Time») вкажіть сьогоднішню дату й час, {HOY} (доставка того ж дня).', normal: 'У полі «Deadline» («Date» і «Time») вкажіть дату й час доставки: {PLAZO} від сьогоднішньої дати (наприклад, якщо ви замовите сьогодні, {HOY}, це буде {ENTREGA}).' },
+                plazoFrase: { x: 'У полі «Deadline» («Date» і «Time») вкажіть узгоджені дату й час доставки.', dia: 'У полі «Deadline» («Date» і «Time») вкажіть сьогоднішню дату й час, {HOY} (доставка того ж дня).', normal: 'У полі «Deadline» («Date» і «Time») вкажіть дату й час доставки: {PLAZO} від сьогоднішньої дати (наприклад, якщо ви замовите сьогодні, {HOY}, це буде {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Як оформити замовлення (сайт англійською або іспанською; назви полів наведено нижче англійською, так як вони відображаються на сторінці):\n1. Відкрийте https://tradutema.com/en/personalized-quote/\n2. У двох полях мови виберіть {SRC_EN}, а потім {TGT_EN}. У полі «Quote Reference» введіть {REF}. У полі «Amount» введіть {IMPORTE}. Потім виберіть спосіб доставки (PDF електронною поштою, безкоштовно, або поштове відправлення). {FRASE_PLAZO}\n3. Натисніть «ADD TO CART», відкрийте кошик (значок у правому верхньому куті сторінки) і перейдіть на сторінку «Checkout».\n4. Сторінка «Checkout» — «Billing details»: «Name» (ім\'я), «Surnames» (прізвище), «Company name» (компанія, необов\'язково), «Country» (країна), «Town/City» (місто), «Zip code» (поштовий індекс), «Street address» (адреса), «Phone» (телефон), «Email». «Tax ID»: лише для компаній з ЄС із номером платника ПДВ (з кодом країни на початку, напр. DE). «Order notes»: коментарі, якщо є. Ставте позначку «Send the paper copy to a different address» лише якщо паперовий примірник треба надіслати на іншу адресу, ніж адреса для рахунку.\n5. Виберіть спосіб оплати: «Card» (картка), PayPal, Bizum, «Bank transfer» (банківський переказ), Apple Pay або Google Pay. Поставте позначку «I have read and agree to the website terms and conditions» і натисніть «PLACE ORDER».',
                 traducir: 'Щоб бачити сайт своєю мовою: у Chrome меню ⋮ → «Перекласти» (на телефоні Chrome пропонує переклад унизу екрана); на iPhone у Safari «aA» в адресному рядку → «Перекласти».',
                 nombres: 'ВАЖЛИВО – Власні імена: {SRC} не використовує латинський алфавіт. Укажіть у полі «Order notes» замовлення, як латинськими літерами пишуться імена та прізвища, що зустрічаються в документах, так само як у паспорті або посвідці на проживання (NIE).',
@@ -14883,7 +15111,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'Стоимость присяжного перевода {PAR} {DOCS} составляет {IMPORTE} EUR (с учётом налогов, если они применимы)*.',
                 entrega: 'Ориентировочный срок: {PLAZO}, если вы оформите заказ сейчас{URG}.',
                 urgencia: x => ' (если нужно быстрее, это возможно за доплату за срочность ' + x + ' EUR)',
-                plazoFrase: { x: 'В поле «Deadline» («Date» и «Time») укажите согласованные дату и время доставки.', dia: 'В поле «Deadline» («Date» и «Time») укажите сегодняшнюю дату и время, {HOY} (доставка в тот же день).', normal: 'В поле «Deadline» («Date» и «Time») укажите дату и время доставки: {PLAZO} от сегодняшней даты (например, если вы закажете сегодня, {HOY}, это будет {ENTREGA}).' },
+                plazoFrase: { x: 'В поле «Deadline» («Date» и «Time») укажите согласованные дату и время доставки.', dia: 'В поле «Deadline» («Date» и «Time») укажите сегодняшнюю дату и время, {HOY} (доставка в тот же день).', normal: 'В поле «Deadline» («Date» и «Time») укажите дату и время доставки: {PLAZO} от сегодняшней даты (например, если вы закажете сегодня, {HOY}, это будет {ENTREGA}{FESTIVOS}).' },
                 pasos: 'Как оформить заказ (сайт на английском или испанском; названия полей приведены ниже на английском, как они отображаются на странице):\n1. Откройте https://tradutema.com/en/personalized-quote/\n2. В двух полях языка выберите {SRC_EN}, затем {TGT_EN}. В поле «Quote Reference» введите {REF}. В поле «Amount» введите {IMPORTE}. Затем выберите способ доставки (PDF по электронной почте, бесплатно, или почтовое отправление). {FRASE_PLAZO}\n3. Нажмите «ADD TO CART», откройте корзину (значок в правом верхнем углу страницы) и перейдите на страницу «Checkout».\n4. Страница «Checkout» — «Billing details»: «Name» (имя), «Surnames» (фамилия), «Company name» (компания, необязательно), «Country» (страна), «Town/City» (город), «Zip code» (почтовый индекс), «Street address» (адрес), «Phone» (телефон), «Email». «Tax ID»: только для компаний из ЕС с номером плательщика НДС (с кодом страны в начале, напр. DE). «Order notes»: комментарии, если есть. Отмечайте «Send the paper copy to a different address» только если бумажный экземпляр нужно отправить на другой адрес, отличный от платёжного.\n5. Выберите способ оплаты: «Card» (карта), PayPal, Bizum, «Bank transfer» (банковский перевод), Apple Pay или Google Pay. Отметьте «I have read and agree to the website terms and conditions» и нажмите «PLACE ORDER».',
                 traducir: 'Чтобы видеть сайт на своём языке: в Chrome меню ⋮ → «Перевести» (на телефоне Chrome предлагает перевод внизу экрана); на iPhone в Safari «aA» в адресной строке → «Перевести».',
                 nombres: 'ВАЖНО – Имена собственные: {SRC} не использует латинский алфавит. Укажите в поле «Order notes» заказа, как латинскими буквами пишутся имена и фамилии, встречающиеся в документах, так же как в паспорте или виде на жительство (NIE).',
@@ -14898,7 +15126,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: '{PAR} yeminli tercümesi için {DOCS} ücreti {IMPORTE} EUR\'dur (varsa vergiler dahil)*.',
                 entrega: 'Tahmini süre: siparişi şimdi verirseniz {PLAZO}{URG}.',
                 urgencia: x => ' (daha erken gerekiyorsa, ' + x + ' EUR aciliyet ücreti karşılığında mümkündür)',
-                plazoFrase: { x: '«Deadline» («Date» ve «Time») alanına kararlaştırılan teslim tarihini ve saatini girin.', dia: '«Deadline» («Date» ve «Time») alanına bugünün tarihini ve saatini girin, {HOY} (aynı gün teslim).', normal: '«Deadline» («Date» ve «Time») alanına teslim tarihini ve saatini girin: bugünden itibaren {PLAZO} (örneğin bugün, {HOY}, sipariş verirseniz tarih {ENTREGA} olur).' },
+                plazoFrase: { x: '«Deadline» («Date» ve «Time») alanına kararlaştırılan teslim tarihini ve saatini girin.', dia: '«Deadline» («Date» ve «Time») alanına bugünün tarihini ve saatini girin, {HOY} (aynı gün teslim).', normal: '«Deadline» («Date» ve «Time») alanına teslim tarihini ve saatini girin: bugünden itibaren {PLAZO} (örneğin bugün, {HOY}, sipariş verirseniz tarih {ENTREGA} olur{FESTIVOS}).' },
                 pasos: 'Sipariş vermek için (site İngilizce veya İspanyolcadır; alan adları aşağıda sayfada göründükleri şekilde İngilizce verilmiştir):\n1. https://tradutema.com/en/personalized-quote/ adresini açın.\n2. İki dil alanında önce {SRC_EN}, sonra {TGT_EN} seçin. «Quote Reference» alanına {REF} yazın. «Amount» alanına {IMPORTE} yazın. Ardından teslim şeklini seçin (e-posta ile PDF, ücretsiz, veya posta ile gönderim). {FRASE_PLAZO}\n3. «ADD TO CART» düğmesine tıklayın, sepeti açın (sayfanın sağ üstündeki simge) ve «Checkout» sayfasına geçin.\n4. «Checkout» sayfası — «Billing details»: «Name» (ad), «Surnames» (soyadı), «Company name» (şirket, isteğe bağlı), «Country» (ülke), «Town/City» (şehir), «Zip code» (posta kodu), «Street address» (adres), «Phone» (telefon), «Email». «Tax ID»: yalnızca AB içi KDV numarası olan AB şirketleri için (başında ülke kodu ile, örn. DE). «Order notes»: varsa notlarınız. «Send the paper copy to a different address» kutusunu yalnızca basılı nüshanın fatura adresinden farklı bir adrese gönderilmesi gerekiyorsa işaretleyin.\n5. Ödeme yöntemini seçin: «Card» (kart), PayPal, Bizum, «Bank transfer» (banka havalesi), Apple Pay veya Google Pay. «I have read and agree to the website terms and conditions» kutusunu işaretleyin ve «PLACE ORDER» düğmesine tıklayın.',
                 traducir: 'Siteyi kendi dilinizde görmek için: Chrome\'da ⋮ menüsü → «Çevir» (telefonda Chrome çeviriyi ekranın altında önerir); iPhone\'da Safari\'de adres çubuğundaki «aA» → «Çevir».',
                 nombres: 'ÖNEMLİ – Özel adlar: {SRC} Latin alfabesini kullanmaz. Belgelerde geçen ad ve soyadların Latin harfleriyle nasıl yazıldığını, pasaportta veya oturma izninde (NIE) göründüğü şekilde, siparişin «Order notes» alanında belirtin.',
@@ -14913,7 +15141,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: 'سعر الترجمة المحلفة {PAR} {DOCS} هو {IMPORTE} يورو (شاملاً الضرائب إن وُجدت)*.',
                 entrega: 'المدة التقريبية: {PLAZO}، إذا قمتم بالطلب الآن{URG}.',
                 urgencia: x => ' (إذا احتجتم إليها في وقت أقرب، فذلك ممكن مقابل رسوم استعجال قدرها ' + x + ' يورو)',
-                plazoFrase: { x: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم المتفق عليهما.', dia: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت اليوم، {HOY} (التسليم في نفس اليوم).', normal: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم: {PLAZO} بعد تاريخ اليوم (مثلاً، إذا طلبتم اليوم، {HOY}، يكون التاريخ {ENTREGA}).' },
+                plazoFrase: { x: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم المتفق عليهما.', dia: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت اليوم، {HOY} (التسليم في نفس اليوم).', normal: 'في «Deadline» («Date» و«Time») أدخلوا تاريخ ووقت التسليم: {PLAZO} بعد تاريخ اليوم (مثلاً، إذا طلبتم اليوم، {HOY}، يكون التاريخ {ENTREGA}{FESTIVOS}).' },
                 pasos: 'لتقديم الطلب (الموقع بالإنجليزية أو الإسبانية؛ أسماء الحقول مذكورة أدناه بالإنجليزية كما تظهر في الصفحة):\n1. افتحوا https://tradutema.com/en/personalized-quote/\n2. في حقلي اللغة اختاروا {SRC_EN} ثم {TGT_EN}. في «Quote Reference» اكتبوا {REF}. في «Amount» اكتبوا {IMPORTE}. ثم اختاروا طريقة التسليم (PDF بالبريد الإلكتروني، مجانًا، أو الإرسال بالبريد). {FRASE_PLAZO}\n3. اضغطوا «ADD TO CART»، ثم افتحوا سلة المشتريات (الأيقونة أعلى يمين الصفحة) وتابعوا إلى صفحة «Checkout».\n4. صفحة «Checkout» — «Billing details»: «Name» (الاسم)، «Surnames» (اللقب)، «Company name» (الشركة، اختياري)، «Country» (البلد)، «Town/City» (المدينة)، «Zip code» (الرمز البريدي)، «Street address» (العنوان)، «Phone» (الهاتف)، «Email» (البريد الإلكتروني). «Tax ID»: فقط لشركات الاتحاد الأوروبي التي لديها رقم ضريبة القيمة المضافة داخل الاتحاد (مع رمز البلد في البداية، مثل DE). «Order notes»: ملاحظات إن وُجدت. لا تحددوا «Send the paper copy to a different address» إلا إذا كان يجب إرسال النسخة الورقية إلى عنوان مختلف عن عنوان الفاتورة.\n5. اختاروا طريقة الدفع: «Card» (بطاقة)، PayPal، Bizum، «Bank transfer» (تحويل بنكي)، Apple Pay أو Google Pay. حددوا «I have read and agree to the website terms and conditions» واضغطوا «PLACE ORDER».',
                 traducir: 'لعرض الموقع بلغتكم: في Chrome، القائمة ⋮ → «ترجمة» (على الهاتف يعرض Chrome الترجمة أسفل الشاشة)؛ على iPhone في Safari، «aA» في شريط العنوان → «ترجمة».',
                 nombres: 'مهم – الأسماء الشخصية: {SRC} لا تستخدم الحروف اللاتينية. يرجى إخبارنا في خانة «Order notes» في الطلب بكيفية كتابة الأسماء والألقاب الواردة في المستندات بالحروف اللاتينية، كما تظهر في جواز السفر أو بطاقة الإقامة (NIE).',
@@ -14928,7 +15156,7 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 tarifa: '{DOCS}的宣誓翻译（{PAR}）费用为 {IMPORTE} 欧元（如适用，含税）*。',
                 entrega: '预计交付时间：{PLAZO}（如您现在下单）{URG}。',
                 urgencia: x => '；如需更早交付，可加收 ' + x + ' 欧元加急费',
-                plazoFrase: { x: '在「Deadline」（「Date」和「Time」）中填写约定的交付日期和时间。', dia: '在「Deadline」（「Date」和「Time」）中填写今天的日期和时间，{HOY}（当天交付）。', normal: '在「Deadline」（「Date」和「Time」）中填写交付日期和时间：今天之后 {PLAZO}（例如，如果您今天 {HOY} 下单，日期为 {ENTREGA}）。' },
+                plazoFrase: { x: '在「Deadline」（「Date」和「Time」）中填写约定的交付日期和时间。', dia: '在「Deadline」（「Date」和「Time」）中填写今天的日期和时间，{HOY}（当天交付）。', normal: '在「Deadline」（「Date」和「Time」）中填写交付日期和时间：今天之后 {PLAZO}（例如，如果您今天 {HOY} 下单，日期为 {ENTREGA}{FESTIVOS}）。' },
                 pasos: '下单方法（网站为英文或西班牙文；下面的字段名称均按页面上显示的英文给出）：\n1. 打开 https://tradutema.com/en/personalized-quote/\n2. 在两个语言字段中先选择 {SRC_EN}，再选择 {TGT_EN}。在「Quote Reference」中填写 {REF}。在「Amount」中填写 {IMPORTE}。然后选择交付方式（电子邮件 PDF，免费；或邮寄）。{FRASE_PLAZO}\n3. 点击「ADD TO CART」，打开购物车（页面右上角的图标），进入「Checkout」页面。\n4. 「Checkout」页面 —「Billing details」：「Name」（名）、「Surnames」（姓）、「Company name」（公司，选填）、「Country」（国家）、「Town/City」（城市）、「Zip code」（邮政编码）、「Street address」（地址）、「Phone」（电话）、「Email」（电子邮件）。「Tax ID」：仅限持有欧盟增值税号的欧盟公司填写（号码前加国家代码，如 DE）。「Order notes」：如有备注请填写。只有当纸质版需要寄往与账单地址不同的地址时，才勾选「Send the paper copy to a different address」。\n5. 选择付款方式：「Card」（银行卡）、PayPal、Bizum、「Bank transfer」（银行转账）、Apple Pay 或 Google Pay。勾选「I have read and agree to the website terms and conditions」，然后点击「PLACE ORDER」。',
                 traducir: '如需以您的语言查看网站：在 Chrome 中打开菜单 ⋮ →「翻译」（手机上 Chrome 会在屏幕下方提示翻译）；在 iPhone 的 Safari 中，点击地址栏的「aA」→「翻译」。',
                 nombres: '重要 – 人名：{SRC}不使用拉丁字母。请在订单的「Order notes」栏中告知文件中出现的姓名的拉丁字母写法，与护照或居留证（NIE）上的写法一致。',
@@ -14940,6 +15168,21 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
         // Construye el mensaje en otro idioma con los mismos datos que usan las plantillas ES/EN.
         // d = { amount, days, hasUrgency, urgency, refId, srcLang, tgtLang, srcLangEn, tgtLangEn, numDocs, fileNames, inventario,
         //       totalPages, pagesToTranslate, totalWords, hasFiles, hoy, entrega (Date|null), nombresNoLatinos }
+        // v3.11.16: «; le 25 décembre est férié» en cada idioma (fechas ya escritas en su idioma)
+        const FRASE_FESTIVOS = {
+            fr: f => f.length === 1 ? ' ; le ' + f[0] + ' est férié' : ' ; les ' + f.slice(0, -1).join(', ') + ' et ' + f[f.length - 1] + ' sont fériés',
+            de: f => f.length === 1 ? '; der ' + f[0] + ' ist ein Feiertag' : '; ' + f.slice(0, -1).join(', ') + ' und ' + f[f.length - 1] + ' sind Feiertage',
+            it: f => f.length === 1 ? '; il ' + f[0] + ' è festivo' : '; ' + f.slice(0, -1).join(', ') + ' e ' + f[f.length - 1] + ' sono festivi',
+            pt: f => f.length === 1 ? '; ' + f[0] + ' é feriado' : '; ' + f.slice(0, -1).join(', ') + ' e ' + f[f.length - 1] + ' são feriados',
+            nl: f => f.length === 1 ? '; ' + f[0] + ' is een feestdag' : '; ' + f.slice(0, -1).join(', ') + ' en ' + f[f.length - 1] + ' zijn feestdagen',
+            pl: f => f.length === 1 ? '; ' + f[0] + ' jest dniem wolnym od pracy' : '; ' + f.slice(0, -1).join(', ') + ' i ' + f[f.length - 1] + ' są dniami wolnymi od pracy',
+            ro: f => f.length === 1 ? '; ' + f[0] + ' este zi liberă legală' : '; ' + f.slice(0, -1).join(', ') + ' și ' + f[f.length - 1] + ' sunt zile libere legale',
+            uk: f => f.length === 1 ? '; ' + f[0] + ' — святковий день' : '; ' + f.slice(0, -1).join(', ') + ' та ' + f[f.length - 1] + ' — святкові дні',
+            ru: f => f.length === 1 ? '; ' + f[0] + ' — праздничный день' : '; ' + f.slice(0, -1).join(', ') + ' и ' + f[f.length - 1] + ' — праздничные дни',
+            tr: f => '; ' + (f.length === 1 ? f[0] : f.slice(0, -1).join(', ') + ' ve ' + f[f.length - 1]) + ' resmî tatildir',
+            ar: f => '؛ ' + f.join(' و') + (f.length === 1 ? ' يوم عطلة رسمية' : ' أيام عطلة رسمية'),
+            zh: f => '；' + f.join('和') + '为法定假日'
+        };
         function construirMensajeOtroIdioma(code, d) {
             const P = PLANTILLAS_OTROS_IDIOMAS[code];
             if (!P) return '';
@@ -14950,10 +15193,11 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             const fmtLargo = { day: 'numeric', month: 'long', year: 'numeric' }, fmtCorto = { day: 'numeric', month: 'long' };
             const hoyTxt = d.hoy.toLocaleDateString(P.locale, fmtCorto);
             const entregaTxt = d.entrega ? d.entrega.toLocaleDateString(P.locale, fmtLargo) : '';
+            const festivosTxt = (d.festivos && d.festivos.length && FRASE_FESTIVOS[code]) ? FRASE_FESTIVOS[code](d.festivos.map(f => f.fecha.toLocaleDateString(P.locale, fmtCorto))) : '';   // v3.11.16
             const par = nombreIdiomaEn(code, d.srcLang) + ' → ' + nombreIdiomaEn(code, d.tgtLang);
             const rellena = s => s.replace(/\{PAR\}/g, par).replace(/\{DOCS\}/g, P.docs(d.numDocs)).replace(/\{IMPORTE\}/g, d.amount)
                 .replace(/\{PLAZO\}/g, plazoTxt).replace(/\{REF\}/g, d.refId).replace(/\{SRC_EN\}/g, d.srcLangEn).replace(/\{TGT_EN\}/g, d.tgtLangEn)
-                .replace(/\{HOY\}/g, hoyTxt).replace(/\{ENTREGA\}/g, entregaTxt).replace(/\{SRC\}/g, nombreIdiomaEn(code, d.srcLang));
+                .replace(/\{HOY\}/g, hoyTxt).replace(/\{ENTREGA\}/g, entregaTxt).replace(/\{FESTIVOS\}/g, festivosTxt).replace(/\{SRC\}/g, nombreIdiomaEn(code, d.srcLang));
             const frasePlazo = rellena(plazoDesconocido ? P.plazoFrase.x : (enElDia ? P.plazoFrase.dia : P.plazoFrase.normal));
             const urg = d.hasUrgency ? P.urgencia(d.urgency) : '';
             const lineas = [];
@@ -15069,9 +15313,11 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
             // Calculate delivery date
             let deliveryDateEs = '';
             let deliveryDateEn = '';
+            let _festivosSaltados = [];   // v3.11.16
             if (days && days !== 'X' && !isNaN(parseInt(days))) {
-                // v3.10.61: mismo calendario que la web (hora de corte, festivos)
-                const d = fechaEntrega(parseInt(days));
+                // v3.10.61: mismo calendario que la web (hora de corte, festivos); v3.11.16: festivos de Sevilla
+                const _det = fechaEntregaDetalle(parseInt(days));
+                const d = _det.fecha; _festivosSaltados = _det.festivos;
                 deliveryDateEs = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
                 deliveryDateEn = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
             } else {
@@ -15090,8 +15336,8 @@ Devuelve SOLO un JSON válido sin markdown, sin explicaciones ni comentarios:
                 plazoFraseEs = `En el campo Plazo, introduce la fecha y hora de hoy, ${hoyEs} (entrega en el día).`;
                 plazoFraseEn = `In the Deadline field, enter today's date and time, ${hoyEn} (same-day delivery).`;
             } else {
-                plazoFraseEs = `En el campo Plazo, introduce la fecha y hora: ${daysTextEs} tras la fecha de hoy (por ejemplo, si haces el pedido hoy, ${hoyEs}, la fecha sería el ${deliveryDateEs}).`;
-                plazoFraseEn = `In the Deadline field, enter the date and time: ${daysTextEn} after today's date (for example, if you place the order today, ${hoyEn}, the date would be ${deliveryDateEn}).`;
+                plazoFraseEs = `En el campo Plazo, introduce la fecha y hora: ${daysTextEs} tras la fecha de hoy (por ejemplo, si haces el pedido hoy, ${hoyEs}, la fecha sería el ${deliveryDateEs}${notaFestivos(_festivosSaltados, 'es')}).`;
+                plazoFraseEn = `In the Deadline field, enter the date and time: ${daysTextEn} after today's date (for example, if you place the order today, ${hoyEn}, the date would be ${deliveryDateEn}${notaFestivos(_festivosSaltados, 'en')}).`;
             }
             
             // v3.10.82: sin casillas. Nº de archivos, nombres y páginas siempre;
@@ -15236,7 +15482,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 const _entregaDate = (days && days !== 'X' && !isNaN(parseInt(days))) ? fechaEntrega(parseInt(days)) : null;
                 message = construirMensajeOtroIdioma(messageLang, {
                     amount, days, hasUrgency, urgency, refId, srcLang, tgtLang, srcLangEn, tgtLangEn, numDocs, fileNames, inventario: _inv,
-                    totalPages, pagesToTranslate, totalWords, hasFiles, hoy: _hoy, entrega: _entregaDate, nombresNoLatinos: _nombresProp
+                    totalPages, pagesToTranslate, totalWords, hasFiles, hoy: _hoy, entrega: _entregaDate, festivos: _festivosSaltados, nombresNoLatinos: _nombresProp
                 });
             }
             document.getElementById('clientMessageEdit').value = message;
@@ -16091,8 +16337,11 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         const FACT_PROMPT = 'Extrae los datos de esta factura recibida por Tradutema (agencia de traducción jurada; sus proveedores son traductores, mensajería, hosting, SEO, publicidad, software, créditos de API…). Devuelve SOLO un JSON, sin comentarios ni ```:\n' +
             '{"tipo":"traductor","proveedor":{"nombre":"","nif":"","email":"","iban":"","pais":"ES"},"numero":"","fecha":"YYYY-MM-DD","moneda":"EUR","periodo":{"desde":"","hasta":""},' +
             '"lineas":[{"texto":"la línea tal cual","pedido":"","presupuesto":"","concepto":"","cantidad":1,"importe":0,"fecha":"","servicio":"","destino":"","destinatario":"","bultos":0,"kg":0}],' +
-            '"extras":[{"concepto":"","importe":0}],"base":0,"ivaPct":0,"iva":0,"retencion":0,"total":0}\n' +
-            'Reglas: "tipo" = "traductor" si factura traducciones (conceptos con nº de pedido, referencia de presupuesto, idiomas, palabras o documentos traducidos); "servicio" en cualquier otro caso. ' +
+            '"extras":[{"concepto":"","importe":0}],"base":0,"ivaPct":0,"iva":0,"retencion":0,"total":0,' +
+            '"cliente":{"nombre":"","nif":"","direccion":"","pais":""},"documento":"factura"}\n' +
+            'Reglas: "cliente" = a quién va dirigida la factura (el destinatario que debe pagarla, NO el emisor): nombre, NIF/VAT, dirección y país tal como aparecen; si no figura ningún destinatario, todo "". ' +
+            '"documento" = "factura" si es una factura; "proforma" si es una factura proforma, presupuesto, devis, quote u oferta; "abono" si es una factura rectificativa, abono, nota de crédito o avoir (importes negativos); "otro" en cualquier otro caso. ' +
+            '"tipo" = "traductor" si factura traducciones (conceptos con nº de pedido, referencia de presupuesto, idiomas, palabras o documentos traducidos); "servicio" en cualquier otro caso. ' +
             'Una entrada en "lineas" por cada concepto o envío facturado, en el orden de la factura; no metas en "lineas" los totales ni los recargos generales. ' +
             '"pedido" = número de pedido web de Tradutema (5 o 6 dígitos; suele ir tras REF., Ref, Pedido, Order, nº, #). ' +
             '"presupuesto" = referencia de presupuesto de Tradutema: desde diciembre de 2026 son dos dígitos del año seguidos del número sin guion ni ceros (261, 2612, 26897; en 2027: 271…), casi siempre tras "Ref.", "presupuesto", "cotización", "devis" o entre corchetes; las anteriores son tipo 1012-04-W o 1210-02 (4 dígitos, guion, 2 dígitos y a veces guion y letra). No tomes por referencia cantidades, importes, fechas ni el número de la factura. Si una línea no trae ninguno de los dos, déjalos "". ' +
@@ -16189,6 +16438,10 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             it.proveedorFactura = { nombre: sinInvisibles(p.nombre).trim(), nif: sinInvisibles(p.nif).trim(), email: sinInvisibles(p.email).trim(), iban: factIbanNorm(p.iban) };
             it.pais = String(p.pais || '').trim().toUpperCase().slice(0, 2);
             it.tipoClaude = String(ext.tipo || '').toLowerCase();
+            // v3.11.15: destinatario y tipo de documento
+            const cl = ext.cliente || {};
+            it.cliente = { nombre: sinInvisibles(cl.nombre).trim(), nif: sinInvisibles(cl.nif).trim(), direccion: sinInvisibles(cl.direccion).trim(), pais: String(cl.pais || '').trim().toUpperCase().slice(0, 2) };
+            it.documento = String(ext.documento || '').toLowerCase().trim();
             it.numero = String(ext.numero || '').trim();
             it.fecha = String(ext.fecha || '').trim();
             it.moneda = String(ext.moneda || 'EUR').toUpperCase();
@@ -16381,9 +16634,10 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
         // ---------- 3) pedidos en WooCommerce ----------
         async function factBuscarPedidos(it) {
             it = it || fact;
-            const lineas = it.lineas.filter(l => l.pedido || l.presupuesto);
-            if (!lineas.length) return;
-            const r = await apiPost({ action: 'buscarPedidosFactura', lineas: lineas.map(l => ({ clave: l.clave, pedido: l.pedido, presupuesto: l.presupuesto })), proveedor: it.proveedor ? it.proveedor.nombre : (it.cat ? it.cat.Nombre : '') }, { retry: true, attempts: 2, timeoutMs: 120000 });
+            // v3.11.15: viajan todas las líneas; las que no traen pedido ni referencia llevan su importe para que el
+            // servidor (3.7.119+) busque cotizaciones de ese traductor por ese importe; también vuelven sus pedidos sin facturar.
+            if (!it.lineas.length) return;
+            const r = await apiPost({ action: 'buscarPedidosFactura', lineas: it.lineas.map(l => ({ clave: l.clave, pedido: l.pedido, presupuesto: l.presupuesto, importe: l.importe })), proveedor: it.proveedor ? it.proveedor.nombre : (it.cat ? it.cat.Nombre : '') }, { retry: true, attempts: 2, timeoutMs: 120000 });
             if (!r || !r.success) throw new Error('No se pudieron consultar los pedidos: ' + ((r && r.error) || 'sin respuesta'));
             (r.lineas || []).forEach(res => {
                 const l = it.lineas.find(x => x.clave === res.clave); if (!l) return;
@@ -16391,6 +16645,116 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 if (res.pedido && !l.pedido) l.pedido = res.pedido;
                 if (res.presupuesto && !l.presupuesto) l.presupuesto = res.presupuesto;
             });
+            it.cruce = ('pendientes' in r) ? { pendientes: r.pendientes || [], nPendientes: r.nPendientes || 0, nPresupuestos: r.nPresupuestos || 0 } : null;   // null = Apps Script anterior a 3.7.119
+        }
+        // v3.11.15: el usuario acepta una coincidencia por importe («usar 2651 / 93480») → la línea pasa a tener referencia
+        async function factAsignarCoincidencia(clave, pedido, presupuesto) {
+            if (!fact || fact.fase !== 'lista' || fact.registrada) return;
+            const l = fact.lineas.find(x => x.clave === clave); if (!l) return;
+            l.pedido = String(pedido || '').replace(/\D/g, ''); l.presupuesto = String(presupuesto || '').trim().toUpperCase(); l.asignadoAMano = true;
+            factEstado('Comprobando ' + (l.pedido ? 'el pedido ' + l.pedido : 'el presupuesto ' + l.presupuesto) + '…', 'cargando');
+            try { await factBuscarPedidos(fact); } catch (e) { showStatus((e && e.message) || String(e), 'error'); setTimeout(hideStatus, 5000); }
+            factEstado('', ''); factEvaluar(); factRender(); factRenderCola();
+        }
+
+        // ---------- 4a) v3.11.15: ¿es para mí? ¿es una factura? ¿cuadra el emisor? ----------
+        // Datos de la EURL (públicos: van en todas tus facturas). Si cambian, se editan aquí.
+        const MI_EMPRESA = { nombre: 'TRADUTEMA', forma: 'EURL', alias: ['tradutema'], siren: '942918533', tva: 'FR95942918533', tvaTexto: 'FR95 942918533', personas: ['pardo', 'furness'], pais: 'FR' };
+        // esServicio: en las facturas de servicios (hosting, créditos, mensajería…) el nombre personal o la falta de
+        // destinatario son ℹ️, no ⚠️ (son como son cada mes); otra empresa sigue siendo ❌
+        function factChecksDestinatario(add, esServicio) {
+            const c = fact.cliente || {};
+            const campos = [c.nombre, c.nif, c.direccion, c.pais].map(x => String(x || '').trim());
+            if (!campos[0] && !campos[1] && !campos[2]) {
+                add((fact.lecturaAproximada || esServicio) ? 'info' : 'warn', 'No se ha podido leer a quién va dirigida la factura: comprueba en el PDF que vaya a nombre de ' + MI_EMPRESA.nombre);
+                return;
+            }
+            const norm = factNorm(campos.join(' · '));
+            const compacto = campos.join(' ').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const descr = '«' + (campos[0] || '?') + '»' + (campos[2] ? ', ' + campos[2] : '') + (campos[3] && !campos[2] ? ' (' + campos[3] + ')' : '');
+            const porNombre = MI_EMPRESA.alias.some(a => norm.indexOf(a) > -1);
+            const porNif = compacto.indexOf(MI_EMPRESA.siren) > -1;
+            if (porNombre || porNif) {
+                add('ok', 'A tu nombre: ' + descr);
+                const m = compacto.match(/FR\d{11}/);
+                if (m && m[0] !== MI_EMPRESA.tva) add('warn', 'Tu nº de IVA intracomunitario aparece mal escrito (' + m[0] + '; el correcto es ' + MI_EMPRESA.tvaTexto + ')', { email: 'Mi nº de IVA intracomunitario aparece mal escrito: el correcto es ' + MI_EMPRESA.tvaTexto + '.' });
+                else if (!m && !porNif) {
+                    const pais = (fact.pais || '').toUpperCase();
+                    if (pais && pais !== 'FR' && FACT_UE.indexOf(pais) > -1 && !(fact.iva > 0.001)) add('info', 'No lleva tu nº de IVA intracomunitario (' + MI_EMPRESA.tvaTexto + '): el riesgo es del proveedor, no te impide pagar');
+                }
+            } else if (MI_EMPRESA.personas.some(p => norm.indexOf(p) > -1)) {
+                add(esServicio ? 'info' : 'warn', 'Va a tu nombre personal (' + descr + '), no a ' + MI_EMPRESA.nombre + ': se puede pagar' + (esServicio ? ' (cámbialo en el perfil de facturación del servicio)' : ', pero pide que la reemitan a nombre de la EURL'), { email: 'Va a mi nombre personal; ¿puedes reemitirla a nombre de ' + MI_EMPRESA.nombre + ' ' + MI_EMPRESA.forma + ', nº de IVA intracomunitario ' + MI_EMPRESA.tvaTexto + '?' });
+            } else {
+                add('err', 'No va a tu nombre: destinatario ' + descr + ' (no aparece ' + MI_EMPRESA.nombre + ' ni ' + MI_EMPRESA.tvaTexto + '). Pide la factura correcta',
+                    { email: 'Va a nombre de ' + (campos[0] || 'otra empresa') + ', no de ' + MI_EMPRESA.nombre + ' ' + MI_EMPRESA.forma + '. Si es nuestra, reemítela a nombre de ' + MI_EMPRESA.nombre + ' ' + MI_EMPRESA.forma + ', nº de IVA intracomunitario ' + MI_EMPRESA.tvaTexto + '.' });
+            }
+        }
+        function factChecksDocumento(add) {
+            const d = String(fact.documento || '').toLowerCase();
+            if (/proforma|presupuesto|devis|quote|oferta|albaran|albarán/.test(d)) add('err', 'Es una ' + d + ', no una factura: no se paga hasta tener la factura definitiva', { email: 'Lo que me has enviado es una ' + d + '; necesito la factura definitiva para poder pagar.' });
+            else if (/abono|rectificativa|credit|avoir|nota de cr/.test(d) || fact.total < -0.001) add('err', 'Es un abono / factura rectificativa (' + factEur(fact.total) + '): no se paga, se descuenta de la siguiente');
+            else if (d === 'factura') add('ok', 'Es una factura (no una proforma ni un abono)');
+        }
+        // emisor NUEVO con un nombre que se parece a uno del catálogo: ¿proveedor nuevo de verdad o NIF mal leído?
+        function factChecksNombreEmisor(add) {
+            if (!fact.nuevo) return;
+            const pf = fact.proveedorFactura || {}; if (!pf.nombre) return;
+            const toks = s => factNorm(s).split(' ').filter(t => t.length > 2 && !/^(s\.?l\.?u?|sl|slu|sa|sas|sarl|eurl|ltd|gmbh|inc|the|and|los|las|del|de|la|el|traducciones|translations|traductor|traductora)$/.test(t));
+            const parecido = (a, b) => { const ta = toks(a), tb = toks(b); if (!ta.length || !tb.length) return false; const comunes = ta.filter(t => tb.indexOf(t) > -1).length; return comunes >= 2 || (comunes >= 1 && Math.min(ta.length, tb.length) === 1 && ta.concat(tb).some(t => t.length > 4)); };
+            const otro = factCatalogo().find(p => parecido(pf.nombre, p.NombreFactura || '') || parecido(pf.nombre, p.Nombre || '') || parecido(pf.nombre, p.NombreTraductores || ''));
+            if (otro) add('warn', 'El emisor «' + pf.nombre + '» se parece a «' + otro.Nombre + '» (NIF ' + (otro.NIF || '—') + ') pero el NIF leído es otro (' + (pf.nif || 'ninguno') + '): ¿proveedor nuevo o NIF mal leído?');
+        }
+        // IBAN: dígito de control (ISO 13616, módulo 97) y longitud por país
+        const FACT_IBAN_LARGO = { ES: 24, FR: 27, DE: 22, PT: 25, IT: 27, BE: 16, NL: 18, GB: 22, LT: 20, IE: 22, LU: 20, AT: 20, CH: 21, PL: 28, RO: 24, AD: 24, EE: 20, LV: 21, BG: 22, HR: 21, CZ: 24, DK: 18, FI: 18, GR: 27, HU: 28, SE: 24, SK: 24, SI: 19, MT: 31, CY: 28, NO: 15 };
+        function factIbanValido(iban) {
+            const s = factIbanNorm(iban);
+            if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
+            const largo = FACT_IBAN_LARGO[s.slice(0, 2)]; if (largo && s.length !== largo) return false;
+            const r = s.slice(4) + s.slice(0, 4); let num = '';
+            for (const ch of r) num += (ch >= 'A' && ch <= 'Z') ? String(ch.charCodeAt(0) - 55) : ch;
+            let mod = 0; for (let i = 0; i < num.length; i++) mod = (mod * 10 + (num.charCodeAt(i) - 48)) % 97;
+            return mod === 1;
+        }
+        function factChecksIban(add, ibanFact, ibanAnt) {
+            if (!ibanFact) return;
+            // el dígito de control solo se mira en un IBAN nuevo o cambiado (uno igual al de la factura anterior ya sirvió
+            // para pagar) y solo si parece un IBAN entero (algunas facturas de servicios solo enseñan parte de la cuenta)
+            if (ibanFact !== ibanAnt && /^[A-Z]{2}\d{2}/.test(ibanFact) && !factIbanValido(ibanFact)) add('warn', 'El IBAN leído (…' + ibanFact.slice(-4) + ', ' + ibanFact.length + ' caracteres) no pasa el dígito de control: compruébalo en el PDF antes de pagar');
+            const pais = (fact.pais || '').toUpperCase(), paisIban = ibanFact.slice(0, 2);
+            if (!ibanAnt && pais && /^[A-Z]{2}$/.test(paisIban) && paisIban !== pais) add('info', 'IBAN de ' + paisIban + ' con proveedor de ' + pais + ' (Wise, Revolut, N26…): normal, pero fíjate');
+        }
+        // misma fecha y mismo total que otra factura ya registrada de ese proveedor con OTRO número: ¿reemisión duplicada?
+        function factChecksGemela(add, mismasProv) {
+            if (!fact.fecha || !(fact.total > 0)) return;
+            const g = mismasProv.find(f => String(f.FechaFactura).slice(0, 10) === fact.fecha && Math.abs(factNum(f.Total) - fact.total) < 0.011 && factNorm(f.NumeroFactura) !== factNorm(fact.numero));
+            if (g) add('warn', 'Misma fecha y mismo total que la ' + g.NumeroFactura + ', ya registrada el ' + factFecha(g.FechaRegistro) + ': ¿la misma factura reemitida con otro número?');
+        }
+        // idiomas que nombra un concepto («Traducción directa inglés español jurada», «FR>ES», «English into Spanish»)
+        const FACT_IDIOMAS = [['Español', /\b(espanol|castellano|spanish|espagnol|spanisch|spagnolo)\b/], ['Inglés', /\b(ingles|english|anglais|englisch|inglese)\b/], ['Francés', /\b(frances|french|francais|franzosisch|francese)\b/],
+            ['Alemán', /\b(aleman|german|allemand|deutsch|tedesco)\b/], ['Italiano', /\b(italiano|italian|italien|italienisch)\b/], ['Portugués', /\b(portugues|portuguese|portugais|portugiesisch|portoghese)\b/],
+            ['Neerlandés', /\b(neerlandes|holandes|dutch|neerlandais|niederlandisch)\b/], ['Polaco', /\b(polaco|polish|polonais)\b/], ['Rumano', /\b(rumano|romanian|roumain)\b/], ['Ruso', /\b(ruso|russian|russe)\b/],
+            ['Ucraniano', /\b(ucraniano|ukrainian|ukrainien)\b/], ['Árabe', /\b(arabe|arabic)\b/], ['Chino', /\b(chino|chinese|chinois|mandarin)\b/], ['Catalán', /\b(catalan)\b/], ['Gallego', /\b(gallego|galician)\b/],
+            ['Euskera', /\b(euskera|vasco|basque)\b/], ['Griego', /\b(griego|greek|grec)\b/], ['Turco', /\b(turco|turkish|turc)\b/], ['Japonés', /\b(japones|japanese|japonais)\b/], ['Coreano', /\b(coreano|korean|coreen)\b/],
+            ['Sueco', /\b(sueco|swedish|suedois)\b/], ['Noruego', /\b(noruego|norwegian)\b/], ['Danés', /\b(danes|danish)\b/], ['Finés', /\b(fines|finlandes|finnish)\b/], ['Checo', /\b(checo|czech)\b/], ['Húngaro', /\b(hungaro|hungarian)\b/],
+            ['Búlgaro', /\b(bulgaro|bulgarian)\b/], ['Serbio', /\b(serbio|serbian)\b/], ['Croata', /\b(croata|croatian)\b/], ['Hebreo', /\b(hebreo|hebrew)\b/], ['Persa', /\b(persa|farsi|persian)\b/], ['Hindi', /\b(hindi)\b/], ['Urdu', /\b(urdu)\b/],
+            ['Bengalí', /\b(bengali)\b/], ['Tailandés', /\b(tailandes|thai)\b/], ['Vietnamita', /\b(vietnamita|vietnamese)\b/]];
+        const FACT_IDIOMA_COD = { ES: 'Español', EN: 'Inglés', FR: 'Francés', DE: 'Alemán', IT: 'Italiano', PT: 'Portugués', NL: 'Neerlandés', PL: 'Polaco', RO: 'Rumano', RU: 'Ruso', UK: 'Ucraniano', AR: 'Árabe', ZH: 'Chino', CA: 'Catalán', EL: 'Griego', TR: 'Turco', JA: 'Japonés' };
+        function factIdiomasEnTexto(texto) {
+            const n = factNorm(texto); const out = [];
+            FACT_IDIOMAS.forEach(p => { if (p[1].test(n) && out.indexOf(p[0]) < 0) out.push(p[0]); });
+            // «EN>ES», «FR-ES», «EN → ES», «EN/ES» (códigos en mayúsculas, con separador)
+            const m = String(texto || '').match(/\b([A-Z]{2})\s*(?:>|→|->|-|\/|–)\s*([A-Z]{2})\b/);
+            if (m) [m[1], m[2]].forEach(c => { const nm = FACT_IDIOMA_COD[c]; if (nm && out.indexOf(nm) < 0) out.push(nm); });
+            return out;
+        }
+        // idiomas que se le conocen al traductor: pestaña Traductores + sus líneas de facturas anteriores
+        function factIdiomasConocidos(hist, mismasProv) {
+            const set = {}; const fuentes = { trad: 0, hist: 0 };
+            const nombreTrad = fact.proveedor && fact.proveedor.nombre;
+            if (nombreTrad) (allProviders || []).forEach(p => { if (factNorm(p.nombre) === factNorm(nombreTrad)) { [p.idiomaOrigen, p.idiomaDestino].forEach(x => { if (x) { set[x] = 1; fuentes.trad++; } }); } });
+            const ids = {}; mismasProv.forEach(f => { ids[String(f.FacturaId)] = 1; });
+            (hist.lineas || []).forEach(h => { if (!ids[String(h.FacturaId)] || !h.Idiomas) return; String(h.Idiomas).split(/→|->|>/).map(s => s.trim()).forEach(x => { if (x) { set[x] = 1; fuentes.hist++; } }); });
+            return { set: set, lista: Object.keys(set), fuentes: fuentes };
         }
 
         // ---------- 4) comprobaciones ----------
@@ -16400,10 +16764,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             fact.resumenCorto = fact.resultado.texto.replace(/^\S+\s/, '');
         }
         function factEvaluarTraductor() {
-            const checks = []; const add = (nivel, texto) => checks.push({ nivel: nivel, texto: texto });
+            const checks = []; const add = (nivel, texto, extra) => checks.push(Object.assign({ nivel: nivel, texto: texto }, extra || {}));   // v3.11.15: extra.email = frase para el proveedor
             const umbral = factUmbral();
+            factChecksDestinatario(add);   // v3.11.15: lo primero, ¿va a mi nombre?
+            factChecksDocumento(add);
             // v3.11.5: el proveedor lo decide el NIF (pestaña Proveedores)
             factChecksProveedor(add);
+            factChecksNombreEmisor(add);
             const hist = _factHistorial || { facturas: [], lineas: [] };
             const prov = fact.proveedorNombre || '';
             // --- líneas: pedidos repetidos dentro de la factura se funden ---
@@ -16424,16 +16791,37 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             if (fact.lineas.length && difSuma <= 0.011) add('ok', 'Suma de los conceptos = ' + (fact.base ? 'base' : 'total') + ' (' + factEur(sumaLineas) + ')');
             else if (fact.lineas.length) add('err', 'La suma de los conceptos (' + factEur(sumaLineas) + ') no coincide con ' + (fact.base ? 'la base (' + factEur(fact.base) + ')' : 'el total (' + factEur(fact.total) + ')'));
             if (fact.base && fact.total && Math.abs(fact.base + fact.iva - fact.retencion - fact.total) > 0.011) add('err', 'Base + IVA − retención (' + factEur(fact.base + fact.iva - fact.retencion) + ') no coincide con el total (' + factEur(fact.total) + ')');
-            if (fact.iva > 0.001) add('err', 'Lleva IVA (' + factEur(fact.iva) + '): no procede (proveedor español facturando a Tradutema EURL, inversión del sujeto pasivo)');
-            else add('ok', 'Sin IVA (inversión del sujeto pasivo)');
-            if (fact.retencion > 0.001) add('err', 'Lleva retención (' + factEur(fact.retencion) + '): no procede (Tradutema no es pagador en España)');
+            // v3.11.15: el IVA depende del país del traductor
+            const paisT = (fact.pais || '').toUpperCase(), ueT = FACT_UE.indexOf(paisT) > -1, pctT = fact.ivaPct || 0;
+            const quienT = (paisT === 'ES' || !paisT) ? 'proveedor español' : 'proveedor de ' + paisT;
+            if (paisT === 'FR') {
+                if (fact.iva > 0.001) {
+                    if (Math.abs(pctT - 20) < 0.5 && (!fact.base || Math.abs(fact.base * 0.2 - fact.iva) <= 0.02)) add('ok', 'TVA 20 % (traductor francés)');
+                    else add('warn', 'TVA ' + pctT + ' % (' + factEur(fact.iva) + '): un traductor francés factura al 20 % o sin TVA en franquicia (art. 293 B)');
+                } else add('ok', 'Sin TVA: traductor francés en franquicia (la factura debe decir «TVA non applicable, art. 293 B du CGI»)');
+            } else if (!paisT || ueT) {
+                if (fact.iva > 0.001) add('err', 'Lleva IVA (' + factEur(fact.iva) + '): no procede (' + quienT + ' facturando a ' + MI_EMPRESA.nombre + ', inversión del sujeto pasivo)', { email: 'La factura lleva IVA; como somos una empresa francesa con nº de IVA intracomunitario (' + MI_EMPRESA.tvaTexto + '), debe ir sin IVA (inversión del sujeto pasivo).' });
+                else add('ok', 'Sin IVA' + (fact.retencion > 0.001 ? '' : ' ni retención') + ' (' + quienT + ' → inversión del sujeto pasivo)');
+            } else {
+                if (fact.iva > 0.001) add('warn', 'Lleva impuesto (' + factEur(fact.iva) + '): un proveedor de ' + paisT + ', fuera de la UE, no debería facturarte IVA');
+                else add('ok', 'Sin IVA (proveedor fuera de la UE)');
+            }
+            if (fact.retencion > 0.001) add('err', 'Lleva retención (' + factEur(fact.retencion) + '): no procede (' + MI_EMPRESA.nombre + ' no es pagador en España)', { email: 'La factura lleva retención de IRPF; no procede porque ' + MI_EMPRESA.nombre + ' es una empresa francesa y no puede ingresarla en Hacienda: debe ir sin retención.' });
             if (fact.moneda && fact.moneda !== 'EUR') add('err', 'Moneda ' + fact.moneda + ' (se esperaba EUR)');
             // --- número y fecha de factura ---
             const mismasProv = hist.facturas.filter(f => fact.cat ? factClaveFactura(f) === String(fact.cat.Clave) : (prov && factNorm(f.Proveedor) === factNorm(prov)));   // v3.11.5: por clave
             const repetida = fact.numero && mismasProv.find(f => factNorm(f.NumeroFactura) === factNorm(fact.numero));
             if (repetida) add('err', 'El nº ' + fact.numero + ' ya se registró el ' + factFecha(repetida.FechaRegistro) + ' (transferencia ' + factFecha(repetida.FechaTransferencia) + ')');
-            else if (fact.numero) { const ult = mismasProv.slice().sort((a, b) => String(b.FechaFactura).localeCompare(String(a.FechaFactura)))[0]; add('ok', 'Nº ' + fact.numero + ' no registrado antes' + (ult ? ' (última: ' + ult.NumeroFactura + ', ' + factFecha(ult.FechaFactura) + ')' : '')); }
+            else if (fact.numero) {
+                const ult = mismasProv.slice().sort((a, b) => String(b.FechaFactura).localeCompare(String(a.FechaFactura)))[0];
+                // v3.11.15: nº menor que el último registrado (como en servicios)
+                const numFin = s => parseInt((String(s).match(/\d+/g) || []).pop(), 10);
+                const nA = numFin(fact.numero), nB = ult ? numFin(ult.NumeroFactura) : NaN;
+                if (ult && !isNaN(nA) && !isNaN(nB) && nA < nB) add('warn', 'El nº ' + fact.numero + ' es anterior al último registrado (' + ult.NumeroFactura + ', ' + factFecha(ult.FechaFactura) + ')');
+                else add('ok', 'Nº ' + fact.numero + ' no registrado antes' + (ult ? ' (última: ' + ult.NumeroFactura + ', ' + factFecha(ult.FechaFactura) + ')' : ''));
+            }
             else add('warn', 'No se ha podido leer el número de factura');
+            factChecksGemela(add, mismasProv);   // v3.11.15
             if (fact.fecha) {
                 const hoy = factHoyIso();
                 if (fact.fecha > hoy) add('warn', 'Fecha de factura futura (' + factFecha(fact.fecha) + ')');
@@ -16442,10 +16830,13 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             // --- IBAN ---
             const ibanAnt = mismasProv.map(f => factIbanNorm(f.IBAN)).filter(Boolean).pop();   // v3.11.6: sin invisibles
             const ibanFact = fact.proveedorFactura.iban;
-            if (ibanFact && ibanAnt) add(ibanFact === ibanAnt ? 'ok' : 'err', ibanFact === ibanAnt ? 'IBAN igual que en la factura anterior' : 'El IBAN cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + ibanFact.slice(-4) + '): confírmalo con el proveedor por teléfono antes de pagar');
+            if (ibanFact && ibanAnt) add(ibanFact === ibanAnt ? 'ok' : 'err', ibanFact === ibanAnt ? 'IBAN igual que en la factura anterior' + (factIbanValido(ibanFact) ? ' · dígito de control correcto' : '') : 'El IBAN cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + ibanFact.slice(-4) + '): confírmalo con el proveedor por teléfono antes de pagar');
             else if (ibanFact) add('info', 'Primera factura registrada de este proveedor: IBAN …' + ibanFact.slice(-4) + ' queda como referencia');
             else add('warn', 'La factura no trae IBAN (o no se ha podido leer)');
+            factChecksIban(add, ibanFact, ibanAnt);   // v3.11.15: dígito de control, país
             if (fact.lecturaAproximada) add('warn', 'Leída sin Claude (no hay clave en Ajustes): revisa las líneas con calma');
+            const conocidos = factIdiomasConocidos(hist, mismasProv);   // v3.11.15: idiomas del traductor
+            const idiomasRaros = {};
             // --- cada línea ---
             let sumCli = 0, sumProvVerif = 0, verificables = 0; const fechasPed = [];
             visibles.forEach(l => {
@@ -16453,11 +16844,25 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 const w = l.woo || {};
                 l.estado = 'ok'; l.margen = null; l.pct = null; l.cliente = null;
                 const yaFact = hist.lineas.find(h => l.pedido && String(h.Pedido) === String(l.pedido));
-                if (!l.pedido && !l.presupuesto) { l.estado = 'warn'; l.avisos.push('sin nº de pedido ni referencia'); }
+                if (!l.pedido && !l.presupuesto) {
+                    l.estado = 'warn'; l.avisos.push('sin nº de pedido ni referencia');
+                    const cs = (w.coincidencias || []);
+                    if (cs.length) l.avisos.push('¿es ' + cs.map(c => c.presupuesto + (c.pedido ? ' / ' + c.pedido : '')).join(' o ') + '?');
+                    else if (fact.cruce && fact.cruce.nPresupuestos) l.avisos.push('sin coincidencia por importe');
+                    // idiomas del concepto frente a los del traductor
+                    if (conocidos.lista.length) factIdiomasEnTexto(l.concepto + ' ' + l.texto).forEach(x => { if (x !== 'Español' && !conocidos.set[x]) (idiomasRaros[x] = idiomasRaros[x] || []).push('línea ' + l.clave.replace(/^L/, '')); });
+                }
                 else if (yaFact) { l.estado = 'err'; l.avisos.push('ya facturado en la ' + yaFact.NumeroFactura + ' (' + factFecha(yaFact.FechaFactura) + ')'); add('err', 'Pedido ' + l.pedido + ' ya se pagó en la factura ' + yaFact.NumeroFactura + ' de ' + yaFact.Proveedor); }
                 else if (!w.encontrado) { l.estado = 'warn'; l.avisos.push('sin pedido en WooCommerce'); add('warn', (l.pedido || l.presupuesto) + ': no hay pedido con ese número en WooCommerce'); }
                 else {
                     if (/cancel|refund|failed|trash/.test(w.estado || '')) { l.estado = 'err'; l.avisos.push('pedido ' + w.estado); add('err', 'Pedido ' + l.pedido + ' está en estado "' + w.estado + '"'); }
+                    // v3.11.15: pedido posterior a la factura; idiomas del pedido frente a los del traductor
+                    if (w.fecha && fact.fecha && String(w.fecha).slice(0, 10) > fact.fecha) { if (l.estado === 'ok') l.estado = 'warn'; l.avisos.push('pedido posterior a la factura'); add('warn', 'Pedido ' + l.pedido + ' es del ' + factFecha(w.fecha) + ', posterior a la fecha de la factura (' + factFecha(fact.fecha) + ')'); }
+                    if (conocidos.lista.length) {
+                        const par = String(w.idiomas || w.idiomasPresupuesto || '');
+                        const ids = par ? par.split(/→|->|>/).map(s => s.trim()).filter(Boolean) : factIdiomasEnTexto(l.concepto + ' ' + l.texto);
+                        ids.forEach(x => { if (x !== 'Español' && !conocidos.set[x]) (idiomasRaros[x] = idiomasRaros[x] || []).push('pedido ' + l.pedido); });
+                    }
                     l.cliente = w.neto; l.margen = Math.round((w.neto - imp) * 100) / 100; l.pct = w.neto > 0 ? Math.round(l.margen / w.neto * 100) : null;
                     if (w.fecha) fechasPed.push(w.fecha);
                     if (l.margen < 0) { if (l.estado !== 'err') l.estado = 'err'; l.avisos.push('margen negativo'); add('err', 'Pedido ' + l.pedido + ': el proveedor cobra más (' + factEur(imp) + ') de lo que pagó el cliente (' + factEur(w.neto) + ')'); }
@@ -16467,6 +16872,35 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 }
             });
             if (fechasPed.length) { fechasPed.sort(); add('ok', 'Pedidos del ' + factFecha(fechasPed[0]) + ' al ' + factFecha(fechasPed[fechasPed.length - 1])); }
+            // v3.11.15: líneas sin referencia → aviso que cuenta en el veredicto (antes se quedaba en la fila y la factura salía verde)
+            const sinRef = visibles.filter(l => !l.pedido && !l.presupuesto);
+            if (sinRef.length) {
+                const ultProv = mismasProv.slice().sort((a, b) => String(b.FechaFactura).localeCompare(String(a.FechaFactura)))[0];
+                const lineasUlt = ultProv ? hist.lineas.filter(h => String(h.FacturaId) === String(ultProv.FacturaId)) : [];
+                const conRef = lineasUlt.filter(h => h.Pedido || h.Presupuesto).length;
+                let txt = sinRef.length + (sinRef.length === 1 ? ' línea' : ' líneas') + ' sin nº de pedido ni referencia: no se puede comprobar que el trabajo sea tuyo';
+                if (lineasUlt.length && conRef === lineasUlt.length) txt += ' (en la ' + ultProv.NumeroFactura + ' las ' + lineasUlt.length + ' líneas traían pedido)';
+                const l0 = sinRef[0];
+                add('warn', txt, { email: 'No indica el nº de pedido de Tradutema ni la referencia de presupuesto de ' + (sinRef.length === 1 ? 'la línea «' + l0.concepto + '» (' + factEur(l0.importeTotal != null ? l0.importeTotal : l0.importe) + ')' : sinRef.length + ' líneas') + ': añádelo, por favor.' });
+                const conCand = sinRef.filter(l => l.woo && l.woo.coincidencias && l.woo.coincidencias.length);
+                if (conCand.length) add('warn', 'Posible coincidencia por importe: ' + conCand.map(l => factEur(l.importe) + ' → ' + l.woo.coincidencias.map(c => c.presupuesto + (c.pedido ? ' / pedido ' + c.pedido : '') + ' (' + factFecha(c.fecha) + (c.idiomas ? ', ' + c.idiomas : '') + ')').join(' o ')).join(' · ') + ' — pulsa «usar» en la línea para asignarlo');
+                else if (fact.cruce) {
+                    if (!fact.cruce.nPresupuestos) add('info', 'QUOTES no tiene cotizaciones ni pedidos asignados a ' + prov + ' (sus trabajos se asignan fuera de la app): no se puede cruzar por importe');
+                    else add('warn', 'Ningún presupuesto en el que ' + prov + ' cotizara ' + sinRef.map(l => factEur(l.importe)).join(' / ') + ' (últimos 120 días)');
+                }
+            }
+            // v3.11.15: pedidos del traductor sin facturar (servidor 3.7.119+)
+            if (fact.cruce && fact.cruce.nPresupuestos) {
+                const pend = (fact.cruce.pendientes || []).filter(p => !visibles.some(l => (p.pedido && l.pedido === p.pedido) || (p.presupuesto && l.presupuesto && l.presupuesto.toUpperCase() === String(p.presupuesto).toUpperCase())));
+                if (pend.length) add('info', 'Pedidos de ' + prov + ' sin facturar todavía: ' + pend.slice(0, 6).map(p => (p.pedido || p.presupuesto) + ' (' + (p.pedido ? p.presupuesto + ', ' : '') + factFecha(p.fecha) + ')').join(', ') + (pend.length > 6 ? ' y ' + (pend.length - 6) + ' más' : '') + (sinRef.length ? ' — ¿alguno es la línea sin referencia?' : ''));
+                else if (sinRef.length) add('warn', prov + ' no tiene ningún otro pedido sin facturar en QUOTES');
+            }
+            // v3.11.15: idiomas que no se le conocen al traductor
+            Object.keys(idiomasRaros).forEach(x => {
+                const donde = idiomasRaros[x];
+                const fuentes = [conocidos.fuentes.trad ? 'Traductores' : '', conocidos.fuentes.hist ? 'sus líneas anteriores' : ''].filter(Boolean).join(' y ');
+                add('warn', '«' + x + '» (' + donde.slice(0, 3).join(', ') + (donde.length > 3 ? '…' : '') + '): a ' + prov + ' se le conocen ' + conocidos.lista.filter(i => i !== 'Español').join(', ') + ' (' + fuentes + ')');
+            });
             fact.checks = checks;
             fact.totales = { proveedor: sumaLineas, cliente: sumCli, proveedorVerif: sumProvVerif, margen: Math.round((sumCli - sumProvVerif) * 100) / 100, pct: sumCli > 0 ? Math.round((sumCli - sumProvVerif) / sumCli * 100) : null, verificables: verificables, lineas: visibles.length,
                              aPagar: fact.total || sumaLineas, sinErrores: Math.round((sumaLineas - visibles.filter(l => l.estado === 'err').reduce((s, l) => s + (l.importeTotal != null ? l.importeTotal : l.importe), 0)) * 100) / 100 };
@@ -16511,7 +16945,7 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             }
         }
         function factEvaluarServicio() {
-            const checks = []; const add = (nivel, texto) => checks.push({ nivel: nivel, texto: texto });
+            const checks = []; const add = (nivel, texto, extra) => checks.push(Object.assign({ nivel: nivel, texto: texto }, extra || {}));
             const hist = _factHistorial || { facturas: [], lineas: [] };
             const pf = fact.proveedorFactura, mon = fact.moneda || 'EUR', eur = v => factImporte(v, mon);
             const anteriores = factServicioAnteriores(fact);
@@ -16524,7 +16958,10 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
             fact.esEnvios = esEnvios;
             const unidad = esEnvios ? 'envío' : 'concepto';
             fact.servicio = { ultimas: ultimas, igual: false, nRaros: 0, resumenNormales: '', historialTexto: ultimas.slice(0, 3).map(f => factMesCorto(f.FechaFactura) + ' ' + factImporte(factNum(f.Total), f.Moneda).replace(/ (€|[A-Z]{3})$/, '')).join(' · ') };
+            factChecksDestinatario(add, true);   // v3.11.15: lo primero, ¿va a mi nombre? (servicio: nombre personal / no leído = ℹ️)
+            factChecksDocumento(add);
             factChecksProveedor(add);   // v3.11.5
+            factChecksNombreEmisor(add);
             if (fact.tipoClaude === 'traductor' && fact.cat) add('info', 'Claude cree que es una factura de traducciones; este proveedor está como "servicio" (se cambia en 👥 Proveedores)');
             // --- sumas ---
             const sumaLineas = fact.lineas.reduce((s, l) => s + l.importe, 0);
@@ -16573,12 +17010,14 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 if (mismoMes.length) add(mensual ? 'warn' : 'info', 'Ya hay ' + mismoMes.length + ' factura' + (mismoMes.length === 1 ? '' : 's') + ' de este proveedor en ' + factMesCorto(fact.fecha) + ' (' + mismoMes.map(f => f.NumeroFactura + ', ' + factImporte(factNum(f.Total), f.Moneda)).join('; ') + ')');
                 else if (mensual) add('ok', 'Una factura por mes: ' + factMesCorto(fact.fecha) + ' no estaba registrado');
             } else add('warn', 'No se ha podido leer la fecha de la factura');
+            factChecksGemela(add, anteriores);   // v3.11.15
             // --- identidad: NIF y cuenta ---
             if (ult) {
                 if (pf.nif && ult.NIF && factNorm(pf.nif) !== factNorm(ult.NIF)) add('warn', 'El NIF cambia respecto a la anterior (' + ult.NIF + ' → ' + pf.nif + ')');
                 const ibanAnt = String(ult.IBAN || '').replace(/\s/g, '').toUpperCase();
-                if (pf.iban && ibanAnt) add(pf.iban === ibanAnt ? 'ok' : 'err', pf.iban === ibanAnt ? 'Cuenta igual que en la factura anterior' : 'La cuenta cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + pf.iban.slice(-4) + '): confírmalo con el proveedor antes de pagar');
-            } else if (pf.iban) add('info', 'Cuenta …' + pf.iban.slice(-4) + ': queda como referencia');
+                if (pf.iban && ibanAnt) add(pf.iban === ibanAnt ? 'ok' : 'err', pf.iban === ibanAnt ? 'Cuenta igual que en la factura anterior' + (factIbanValido(pf.iban) ? ' · dígito de control correcto' : '') : 'La cuenta cambia respecto a la factura anterior (…' + ibanAnt.slice(-4) + ' → …' + pf.iban.slice(-4) + '): confírmalo con el proveedor antes de pagar');
+                factChecksIban(add, pf.iban, ibanAnt);   // v3.11.15
+            } else if (pf.iban) { add('info', 'Cuenta …' + pf.iban.slice(-4) + ': queda como referencia'); factChecksIban(add, pf.iban, ''); }
             // --- periodo (hosting, suscripciones) ---
             const per = fact.periodo || {};
             if (per.desde && ult && ult.PeriodoHasta) {
@@ -16794,11 +17233,17 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
                 html += '<tr class="' + l.estado + '"><td><b>' + escapeHtml(l.pedido || '—') + '</b></td><td>' + escapeHtml(l.presupuesto || (w.referencia || '—')) + '</td><td>' + (w.fecha ? factFecha(w.fecha) : '—') + '</td>' +
                     '<td class="r">' + (l.cliente != null ? factEur(l.cliente) : '—') + '</td><td class="r"><b>' + factEur(imp) + '</b>' + (l.partes ? ' <span style="color:#64748b;font-size:.8rem;">(' + l.partes.map(p => factEur(p).replace(' €', '')).join(' + ') + ')</span>' : '') + '</td>' +
                     '<td class="r"' + (l.margen != null && l.margen < 0 ? ' style="color:#b91c1c;font-weight:700;"' : '') + '>' + (l.margen != null ? factEur(l.margen) : '—') + '</td><td class="r" style="font-weight:600;color:' + (l.pct != null && l.pct < factUmbral() ? '#b45309' : '#15803d') + ';">' + (l.pct != null ? l.pct + ' %' : '—') + '</td>' +
-                    '<td class="w" style="color:' + (l.estado === 'ok' ? '#15803d' : l.estado === 'warn' ? '#b45309' : '#b91c1c') + ';">' + icon + ' ' + escapeHtml(l.avisos.length ? l.avisos.join(' · ') : 'correcto') + (w.cliente ? ' <span style="color:#94a3b8;font-size:.8rem;">' + escapeHtml(w.cliente) + '</span>' : '') + '</td></tr>';
+                    '<td class="w" style="color:' + (l.estado === 'ok' ? '#15803d' : l.estado === 'warn' ? '#b45309' : '#b91c1c') + ';">' + icon + ' ' + escapeHtml(l.avisos.length ? l.avisos.join(' · ') : 'correcto') + (w.cliente ? ' <span style="color:#94a3b8;font-size:.8rem;">' + escapeHtml(w.cliente) + '</span>' : '') + factHtmlCoincidencias(l) + '</td></tr>';
             });
             html += '</tbody><tfoot><tr><td colspan="3" class="w">Totales (líneas verificables: ' + t.verificables + ' de ' + t.lineas + ')</td><td class="r">' + factEur(t.cliente) + '</td><td class="r">' + factEur(t.proveedor) + '</td><td class="r" style="color:#15803d;">' + factEur(t.margen) + '</td><td class="r" style="color:#15803d;">' + (t.pct != null ? t.pct + ' %' : '—') + '</td><td></td></tr></tfoot></table>';
             html += factHtmlPie(true);
             panel.innerHTML = html;
+        }
+        // v3.11.15: botones «usar 2651 / 93480» para una línea sin referencia con coincidencias por importe
+        function factHtmlCoincidencias(l) {
+            const cs = (l.woo && l.woo.coincidencias) || [];
+            if (!cs.length || l.pedido || l.presupuesto || !fact || fact.registrada) return '';
+            return '<div style="margin-top:4px;color:#334155;">' + cs.map(c => '<button type="button" class="fact-usar" onclick="factAsignarCoincidencia(\'' + escapeHtml(l.clave) + '\',\'' + escapeHtml(c.pedido || '') + '\',\'' + escapeHtml(c.presupuesto || '') + '\')" title="' + escapeHtml((c.idiomas ? c.idiomas + ' · ' : '') + 'cotizó ' + factEur(c.cotizacion) + ' el ' + factFecha(c.fecha) + (c.importePresupuesto ? ' · cliente ' + factEur(c.importePresupuesto) : '')) + '">usar ' + escapeHtml(c.presupuesto + (c.pedido ? ' / ' + c.pedido : '')) + '</button>').join(' ') + '</div>';
         }
         // v3.11.7: descarga el PDF registrado (enlace con download + clic). Chrome lo deja en Descargas y en la burbuja
         // de descargas, desde donde sí se puede arrastrar a Dougs (es un archivo real del disco).
@@ -16876,14 +17321,22 @@ Member of Professional Translator Associations: APTIJ, ASETRAD and IAPTI`;
 
         // ---------- 7) no validar → email al proveedor ----------
         function factSaludo(nombre) {
-            const t = String(nombre || '').trim().split(/\s+/)[0] || '';
+            let s = String(nombre || '').trim();
+            const m = s.match(/^([^,]+),\s*([^,]+)$/);   // v3.11.15: «MILÁN BARCELÓ, Carmen» → «Carmen» (pero «Tradulex, S.L.» → «Tradulex»)
+            if (m && !/^(s\.?\s?l\.?u?|s\.?\s?a\.?|ltd|pbc|inc|llc|gmbh|sarl|sas)\.?$/i.test(m[2].trim())) s = m[2].trim();
+            const t = (s.split(/\s+/)[0] || '').replace(/[,.;:]+$/, '');
             return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '';
         }
+        // v3.11.15: si el emisor es una sociedad (S.L., S.A., Ltd…) y hay enlace a Traductores, se saluda a la persona («Hola Carmen»)
+        const factEsSociedad = n => /\b(s\.?\s?l\.?u?|s\.?\s?a\.?|s\.?\s?l\.?p|ltd|limited|gmbh|sarl|eurl|sas|inc|llc|bv|srl|traducciones|translations|services?)\b\.?$/i.test(String(n || '').trim()) || /,\s*s\.?\s?[la]/i.test(String(n || ''));
         function factTextoEmail() {
-            const pf = fact.proveedorFactura; const nombre = pf.nombre || (fact.proveedor ? fact.proveedor.nombre : '') || fact.proveedorNombre;   // v3.11.5: el nombre de la persona, no el apodo del catálogo
+            const pf = fact.proveedorFactura;
+            const persona = fact.proveedor && fact.proveedor.nombre && !factEsSociedad(fact.proveedor.nombre) ? String(fact.proveedor.nombre).replace(/^([^,]+),\s*(.+)$/, '$2') : '';   // «MILÁN BARCELÓ, Carmen» → «Carmen»
+            const nombre = (factEsSociedad(pf.nombre) && persona) ? persona : (pf.nombre || persona || fact.proveedorNombre);   // v3.11.5: el nombre de la persona, no el apodo del catálogo
             const saludo = factSaludo(nombre);
-            const problemas = fact.checks.filter(c => c.nivel === 'err').map(c => c.texto)
-                .concat(fact.checks.filter(c => c.nivel === 'warn' && /aparece en|no hay pedido|cotizó/.test(c.texto)).map(c => c.texto));
+            // v3.11.15: si el aviso trae una frase para el proveedor (email), va esa; si no, el texto del chip
+            const problemas = fact.checks.filter(c => c.nivel === 'err').map(c => c.email || c.texto)
+                .concat(fact.checks.filter(c => c.nivel === 'warn' && (c.email || /aparece en|no hay pedido|cotizó/.test(c.texto))).map(c => c.email || c.texto));
             let cuerpo = 'Hola ' + (saludo || '') + ':\n\nHe revisado tu factura ' + (fact.numero || '') + (fact.fecha ? ' del ' + factFecha(fact.fecha) : '') + ' y antes de pagarla necesito que corrijas lo siguiente:\n\n';
             cuerpo += (problemas.length ? problemas : ['(describe aquí el error)']).map(p => '- ' + p.replace(/^Pedido /, 'Pedido ').replace(/ de [A-ZÁ-Úa-zá-ú ]+$/, '')).join('\n');
             cuerpo += '\n\n¿Podrías enviarme la factura corregida? En cuanto la reciba hago la transferencia.\n\nGracias,\n\nJavier Pardo Furness\nTraductor Jurado Nº 2098\nCoordinador en Tradutema.com\ninfo@tradutema.com\n+34 670 91 78 60';
